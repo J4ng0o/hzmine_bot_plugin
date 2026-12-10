@@ -1,0 +1,5 @@
+name: HZMineBot
+version: 1.0.0
+main: com.hzmine.bot.HZMinePlugin
+api-version: '1.21'
+description: Telegram bot for HZMINE server
