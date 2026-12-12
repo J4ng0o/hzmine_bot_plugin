@@ -14,14 +14,19 @@ public class HZMinePlugin extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
         saveResource("wiki.json", false);
+        
+        // Картинки для бота
         for (String img : new String[]{"hello.png", "donate.png", "apply.png", "rules.png", "wiki.png", "sis.jpg"}) {
             saveResource("images/" + img, false);
         }
 
-        // --- Сохраняем файлы веб-страницы на диск (один раз) ---
+        // Файлы веб-страницы (сохраняем только если их нет на диске)
         saveResource("webapp/index.html", false);
-        saveResource("webapp/bg.jpg", false);
         saveResource("webapp/logo.png", false);
+        // Сохраняем все три фона, которые есть в ресурсах
+        saveResource("webapp/bg1.jpg", false);
+        saveResource("webapp/bg2.jpg", false);
+        saveResource("webapp/bg3.jpg", false);
 
         profileManager = new ProfileManager(getDataFolder());
 
@@ -30,7 +35,6 @@ public class HZMinePlugin extends JavaPlugin {
         String webappUrl = getConfig().getString("webapp-url", "");
         int httpPort = getConfig().getInt("http-port", 8080);
 
-        // --- ОТЛАДКА: смотрим, что реально прочитано из config.yml ---
         getLogger().info("DEBUG: config webapp-url = " + webappUrl);
         getLogger().info("DEBUG: config http-port = " + httpPort);
 
