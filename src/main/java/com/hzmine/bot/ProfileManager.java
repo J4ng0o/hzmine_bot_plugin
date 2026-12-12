@@ -3,22 +3,29 @@ package com.hzmine.bot;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.lang.reflect.Type;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class ProfileManager {
+    private final File dataFolder;
     private final File linksFile;
     private final File profilesFile;
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
-    private Map<String, String> links = new HashMap<>();          // nick -> code
-    private Map<String, Profile> profiles = new HashMap<>();      // telegram_id -> profile
+
+    private Map<String, String> links = new HashMap<>();        // nick -> code
+    private Map<String, Profile> profiles = new HashMap<>();    // telegram_id -> profile
 
     public ProfileManager(File dataFolder) {
+        this.dataFolder = dataFolder;
         linksFile = new File(dataFolder, "links.json");
         profilesFile = new File(dataFolder, "profiles.json");
         load();
@@ -51,6 +58,25 @@ public class ProfileManager {
 
     public Profile getProfile(String telegramId) {
         return profiles.get(telegramId);
+    }
+
+    public List<String> getUnlockedPins(String uuid) {
+        List<String> result = new ArrayList<>();
+        try {
+            File pinsFolder = new File(dataFolder.getParentFile(), "Pins");
+            File playerdata = new File(pinsFolder, "playerdata.yml");
+            if (!playerdata.exists()) return result;
+
+            YamlConfiguration yaml = YamlConfiguration.loadConfiguration(playerdata);
+            ConfigurationSection player = yaml.getConfigurationSection("players." + uuid);
+            if (player == null) return result;
+
+            List<String> unlocked = player.getStringList("unlocked");
+            if (unlocked != null) result.addAll(unlocked);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return result;
     }
 
     private void load() {
