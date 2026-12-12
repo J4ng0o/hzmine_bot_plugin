@@ -1,179 +1,365 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Профиль игрока - HZMINE</title>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/skinview3d@2.0.0/bundles/skinview3d.bundle.js"></script>
-    <style>
-        @font-face { font-family: 'CHAOS16'; src: url('CHAOS16.ttf') format('truetype'); }
-        * { box-sizing: border-box; }
-        body { background-image: url('bg.jpg'); background-size: cover; background-position: center; background-repeat: no-repeat; background-attachment: fixed; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; font-family: 'CHAOS16', monospace; color: #fff; overflow: hidden; }
-        body::before { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.4); z-index: -1; }
-        
-        .profile-card { width: 360px; height: 640px; background-color: #c6c6c6; border: 4px solid; border-color: #ffffff #555555 #555555 #ffffff; box-shadow: 10px 10px 0px rgba(0,0,0,0.8); display: grid; grid-template-columns: 130px 1fr; grid-template-rows: 280px 1fr; padding: 6px; gap: 6px; position: relative; z-index: 10; }
-        
-        /* Панель скина */
-        .skin-panel { grid-column: 1 / 2; grid-row: 1 / 2; background-color: #7b2cbf; border: 3px solid; border-color: #555555 #ffffff #ffffff #555555; display: flex; justify-content: center; align-items: center; position: relative; overflow: hidden; touch-action: none; }
-        .skin-viewer-container { width: 110px; height: 260px; cursor: grab; z-index: 2; position: relative; }
-        #skin3d-canvas { width: 100%; height: 100%; display: block; filter: drop-shadow(4px 4px 0px rgba(0,0,0,0.5)); outline: none; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Профиль игрока - HZMINE</title>
+<script src="https://cdn.jsdelivr.net/npm/skinview3d@2.0.0/bundles/skinview3d.bundle.js"></script>
+<style>
+@font-face { font-family: 'CHAOS16'; src: url('CHAOS16.ttf') format('truetype'); }
+@property --c1 { syntax: '<color>'; inherits: true; initial-value: #0b0b1c; }
+@property --c2 { syntax: '<color>'; inherits: true; initial-value: #3a3fd8; }
+@property --c3 { syntax: '<color>'; inherits: true; initial-value: #e9b9ff; }
 
-        /* Правая верхняя панель */
-        .right-top-panel { grid-column: 2 / 3; grid-row: 1 / 2; display: flex; flex-direction: column; gap: 6px; }
-        .header-row { display: flex; justify-content: space-between; align-items: center; background-color: #8b8b8b; border: 2px solid; border-color: #555555 #ffffff #ffffff #555555; padding: 6px 10px; height: 50px; flex-shrink: 0; }
-        .menu-button { display: flex; align-items: center; gap: 5px; cursor: pointer; background-color: #8b8b8b; padding: 4px 6px; border: 2px solid transparent; transition: all 0.1s; }
-        .menu-button:hover { background-color: #a0a0a0; border-color: #ffffff #555555 #555555 #ffffff; }
-        .username { font-size: 18px; font-weight: bold; color: #55FF55; text-shadow: 2px 2px 0px #153815; letter-spacing: 1px; }
-        
-        /* Отображение пина (без синего квадрата) */
-        .pin-display { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; background-color: #444; border: 2px solid; border-color: #555 #222 #222 #555; font-size: 16px; font-weight: bold; color: #fff; margin-right: 5px; }
+:root {
+  --side-closed: 68px; --side-open: 252px; --shift: 70px;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  /* чёрная обводка окна со срезанными углами, как в интерфейсе майнкрафта */
+  --ol: -3px 0 0 0 rgba(0,0,0,.92), 3px 0 0 0 rgba(0,0,0,.92), 0 -3px 0 0 rgba(0,0,0,.92), 0 3px 0 0 rgba(0,0,0,.92);
+  /* фаска окна: светлая сверху-слева, тёмная снизу-справа */
+  --bevel: inset 3px 3px 0 0 rgba(255,255,255,.6), inset -3px -3px 0 0 rgba(0,0,0,.38);
+  /* слот инвентаря: фаска наоборот (вдавленный) */
+  --slot: inset 3px 3px 0 0 rgba(0,0,0,.6), inset -3px -3px 0 0 rgba(255,255,255,.38);
+  --mc-shadow: 2px 2px 0 rgba(0,0,0,.55);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: 'CHAOS16', 'Courier New', monospace; color: #fff; overflow: hidden; background: var(--c1);
+  text-shadow: var(--mc-shadow); -webkit-font-smoothing: none;
+  transition: --c1 2.4s ease, --c2 2.4s ease, --c3 2.4s ease;
+}
+body[data-theme="0"] { --c1: #0b0b1c; --c2: #3a3fd8; --c3: #e9b9ff; }
+body[data-theme="1"] { --c1: #260c0c; --c2: #e23b20; --c3: #ffb56e; }
+body[data-theme="2"] { --c1: #08171a; --c2: #3fa5c4; --c3: #f08cc0; }
+body[data-theme="3"] { --c1: #1d2470; --c2: #d4dcc4; --c3: #7a3a22; }
 
-        .arrow-icon { font-size: 14px; color: #ddd; text-shadow: 1px 1px 0px #000; }
-        .description-box { flex: 1; background-color: #555555; border: 2px solid; border-color: #333 #777 #777 #333; padding: 10px; overflow-y: auto; font-size: 13px; color: #e0e0e0; line-height: 1.4; text-shadow: 1px 1px 0px #222; }
-        
-        /* Нижняя панель */
-        .bottom-panel { grid-column: 1 / 3; grid-row: 2 / 3; background-color: #555555; border: 2px solid; border-color: #333 #777 #777 #333; padding: 15px; overflow-y: auto; color: #aaa; font-size: 14px; text-shadow: 1px 1px 0px #222; position: relative; display: flex; flex-direction: column; gap: 10px; }
-        .pin-selector { width: 100%; background-color: #444; color: #fff; border: 2px solid; border-color: #555 #222 #222 #555; padding: 6px; font-family: inherit; font-size: 13px; cursor: pointer; outline: none; }
-        .pin-selector:hover { background-color: #555; }
-    </style>
+/* ---------- фон ---------- */
+.bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
+.blob { position: absolute; border-radius: 50%; filter: blur(30px); will-change: transform; }
+.b1 { width: 80vmax; height: 80vmax; right: -25vmax; top: -30vmax; background: radial-gradient(circle, var(--c3) 0%, transparent 66%); animation: drift1 18s ease-in-out infinite alternate; }
+.b2 { width: 70vmax; height: 70vmax; left: -25vmax; bottom: -30vmax; background: radial-gradient(circle, var(--c2) 0%, transparent 66%); animation: drift2 22s ease-in-out infinite alternate; }
+.b3 { width: 50vmax; height: 50vmax; left: 30vw; top: 25vh; background: radial-gradient(circle, var(--c2) 0%, transparent 62%); opacity: .55; animation: drift3 26s ease-in-out infinite alternate; }
+@keyframes drift1 { to { transform: translate(-14vmax, 12vmax) scale(1.12); } }
+@keyframes drift2 { to { transform: translate(16vmax, -10vmax) scale(1.1); } }
+@keyframes drift3 { to { transform: translate(-18vw, 14vh) scale(.85); } }
+.grain { position: fixed; inset: -50%; z-index: 1; pointer-events: none; opacity: .5; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain 1s steps(5) infinite; }
+@keyframes grain { 0% { transform: translate(0,0); } 20% { transform: translate(-3%,2%); } 40% { transform: translate(2%,-3%); } 60% { transform: translate(-2%,-1%); } 80% { transform: translate(3%,3%); } 100% { transform: translate(0,0); } }
+
+/* ---------- жидкое стекло ---------- */
+.glass {
+  background: linear-gradient(135deg, rgba(255,255,255,.2), rgba(255,255,255,.04) 45%, rgba(10,10,25,.3));
+  backdrop-filter: blur(16px) saturate(1.7);
+  -webkit-backdrop-filter: blur(16px) saturate(1.7);
+  backdrop-filter: blur(5px) url(#lg) saturate(1.7);   /* преломление там, где браузер умеет (Chromium) */
+  box-shadow: var(--ol), var(--bevel), inset 0 0 28px rgba(255,255,255,.1), 8px 8px 0 0 rgba(0,0,0,.3);
+}
+.glass::before { /* блик, следующий за курсором */
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background: radial-gradient(circle 150px at var(--mx, 25%) var(--my, 0%), rgba(255,255,255,.34), transparent 70%);
+  transition: opacity .3s; }
+.glass > * { position: relative; z-index: 1; }
+
+/* ---------- слот инвентаря ---------- */
+.slot { position: relative; display: grid; place-items: center; background: rgba(0,0,0,.34); box-shadow: var(--slot); border: 0; color: #fff; font: inherit; cursor: pointer; text-shadow: var(--mc-shadow); }
+.slot::after { content: ''; position: absolute; inset: 3px; background: rgba(255,255,255,.55); opacity: 0; transition: opacity .12s; pointer-events: none; }
+.slot:hover::after { opacity: .5; }
+.slot.selected { outline: 3px solid #fff; outline-offset: 0; z-index: 2; }
+.slot.empty { cursor: default; }
+.slot.empty::after { display: none; }
+
+/* ---------- боковое меню ---------- */
+.sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: var(--side-closed); z-index: 30; overflow: hidden; padding: 14px 10px; display: flex; flex-direction: column; gap: 10px;
+  transition: width .5s var(--ease); animation: slide-left .8s var(--ease) both; }
+body.menu-open .sidebar { width: var(--side-open); }
+.brand { display: flex; align-items: center; gap: 14px; height: 48px; border: 0; background: none; color: #fff; font: inherit; padding: 0 2px; cursor: pointer; text-align: left; text-shadow: var(--mc-shadow); }
+.brand-logo { width: 44px; height: 44px; flex-shrink: 0; image-rendering: pixelated; object-fit: contain; transition: transform .4s var(--ease); }
+.brand:hover .brand-logo { transform: scale(1.12) rotate(-5deg); }
+.brand-name { font-size: 26px; letter-spacing: 2px; white-space: nowrap; }
+body.menu-open .brand-name { animation: glitch .45s steps(1) .15s both; }
+@keyframes glitch { 0% { transform: translate(-3px, 2px); opacity: .4; } 25% { transform: translate(3px, -2px); opacity: 1; } 50% { transform: translate(-2px, 0); } 75% { transform: translate(2px, 1px); } 100% { transform: none; } }
+.label { opacity: 0; transform: translateX(-16px); white-space: nowrap; transition: opacity .25s ease, transform .5s var(--ease); }
+body.menu-open .label { opacity: 1; transform: none; transition-delay: .12s; }
+.nav { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.nav-item { height: 52px; width: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 14px; padding: 0 12px; font-size: 17px; text-align: left; }
+.nav-item svg { width: 24px; height: 24px; flex-shrink: 0; shape-rendering: crispEdges; fill: currentColor; filter: drop-shadow(2px 2px 0 rgba(0,0,0,.5)); }
+
+/* ---------- сцена ---------- */
+.stage-wrap { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: none; }
+.stage { width: min(46vw, 320px); height: min(76vh, 560px); position: relative; pointer-events: auto; touch-action: none; cursor: grab;
+  transition: transform .6s var(--ease); animation: pop-in 1.1s var(--ease) .3s both; }
+.stage:active { cursor: grabbing; }
+body.menu-open .stage { transform: translateX(var(--shift)); }
+#skin3d-canvas { width: 100%; height: 100%; display: block; outline: none; position: relative; z-index: 2; filter: drop-shadow(0 18px 22px rgba(0,0,0,.4)); }
+.stage-glow { position: absolute; inset: 8% -30% 0; z-index: 0; background: radial-gradient(ellipse at center, rgba(255,255,255,.4), transparent 62%); animation: breathe 5s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(1.1); opacity: .7; } }
+.hint { position: absolute; left: 50%; bottom: -34px; transform: translateX(-50%); font-size: 13px; white-space: nowrap; opacity: .8; transition: opacity .6s; pointer-events: none; }
+.hint.gone { opacity: 0; }
+
+/* ---------- ник: подсказка как у предмета ---------- */
+.nick-card { position: fixed; right: 24px; bottom: 24px; z-index: 20; width: min(370px, calc(100vw - var(--side-closed) - 44px)); animation: slide-up .9s var(--ease) .5s both; }
+.nick-row { position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 14px 14px 18px; min-height: 84px;
+  box-shadow: var(--ol), inset 0 0 0 3px rgba(110,40,255,.85), inset 0 0 0 6px rgba(40,0,110,.6), 8px 8px 0 0 rgba(0,0,0,.3); }
+.nick-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.username { font-size: 26px; letter-spacing: 1px; line-height: 1.1; color: #55ff55; text-shadow: 2px 2px 0 #153f15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desc { font-size: 12px; color: #aaa; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.namemc { font-size: 12px; color: #55ffff; text-decoration: none; text-shadow: 2px 2px 0 #153f3f; width: max-content; }
+.namemc:hover { color: #fff; }
+.pin-btn { width: 56px; height: 56px; flex-shrink: 0; font-size: 26px; transition: transform .25s var(--ease); }
+.pin-btn.bump { animation: bump .55s var(--ease); }
+@keyframes bump { 30% { transform: scale(1.3) rotate(-10deg); } 100% { transform: none; } }
+
+/* ---------- окно пинов ---------- */
+.pin-panel { position: absolute; left: 0; right: 0; bottom: calc(100% + 18px); padding: 12px 14px 14px; opacity: 0; transform: translateY(16px) scale(.94); transform-origin: bottom right; pointer-events: none; transition: opacity .25s ease, transform .45s var(--ease); }
+.pin-panel.open { opacity: 1; transform: none; pointer-events: auto; }
+.pin-title { margin: 0 0 10px 2px; font-size: 15px; }
+.pin-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 3px; }
+.pin-grid .slot { aspect-ratio: 1; font-size: 22px; animation: cell-in .45s var(--ease) both; }
+@keyframes cell-in { from { opacity: 0; transform: scale(.5); } }
+.pin-empty { grid-column: 1 / -1; font-size: 13px; color: #ddd; padding: 6px 2px; }
+
+.toast { position: fixed; top: 18px; left: 50%; z-index: 50; transform: translate(-50%, -90px); padding: 11px 18px; font-size: 14px; transition: transform .55s var(--ease); max-width: 90vw; }
+.toast.show { transform: translate(-50%, 0); }
+
+@keyframes slide-left { from { transform: translateX(-100%); } }
+@keyframes slide-up { from { transform: translateY(50px); opacity: 0; } }
+@keyframes pop-in { from { transform: scale(.82) translateY(40px); opacity: 0; } }
+
+@media (max-width: 640px) {
+  :root { --side-closed: 58px; --side-open: 214px; --shift: 40px; }
+  .stage-wrap { padding-bottom: 96px; }
+  .stage { width: min(64vw, 270px); height: min(58vh, 480px); }
+  .username { font-size: 20px; }
+  .brand-name { font-size: 22px; }
+  .nick-card { right: 14px; bottom: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+</style>
 </head>
-<body>
+<body data-theme="0">
 
-<div class="profile-card">
-    <!-- Скин -->
-    <div class="skin-panel">
-        <div class="skin-viewer-container">
-            <canvas id="skin3d-canvas"></canvas>
-        </div>
-    </div>
+<!-- фильтр преломления для жидкого стекла -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="lg" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".012 .016" numOctaves="2" seed="4" result="n"/>
+    <feGaussianBlur in="n" stdDeviation="2" result="nb"/>
+    <feDisplacementMap in="SourceGraphic" in2="nb" scale="26" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
 
-    <!-- Верхняя правая панель -->
-    <div class="right-top-panel">
-        <div class="header-row">
-            <div class="menu-button" id="nick-btn">
-                <img src="logo.png" alt="HZMINE" class="server-logo" style="width:24px;height:24px;image-rendering:pixelated;margin-right:5px;">
-                <span class="username" id="username">Загрузка...</span>
-                <span class="arrow-icon">v</span>
-            </div>
-            <div class="menu-button" id="pin-btn" style="pointer-events: none;">
-                <div class="pin-display" id="pin-icon">?</div>
-            </div>
-        </div>
-        <div class="description-box" id="description">
-            Описание отсутствует...
-        </div>
-    </div>
+<div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+<div class="grain"></div>
 
-    <!-- Нижняя панель -->
-    <div class="bottom-panel">
-        <p style="margin:0;"><strong>Выбери пин:</strong></p>
-        <select class="pin-selector" id="pin-select"></select>
+<aside class="sidebar glass" id="sidebar">
+  <button class="brand" id="brand" aria-label="Меню">
+    <img class="brand-logo" src="logo.png" alt="">
+    <span class="brand-name label">HZMINE</span>
+  </button>
+  <nav class="nav">
+    <button class="slot nav-item selected" id="nav-profile">
+      <svg viewBox="0 0 8 8"><rect x="2" y="0" width="4" height="4"/><rect x="1" y="5" width="6" height="3"/></svg>
+      <span class="label">Профиль</span>
+    </button>
+    <button class="slot nav-item" id="nav-pins">
+      <svg viewBox="0 0 8 8"><rect x="2" y="0" width="4" height="1"/><rect x="1" y="1" width="6" height="3"/><rect x="2" y="4" width="4" height="1"/><rect x="3" y="5" width="2" height="3"/></svg>
+      <span class="label">Пины</span>
+    </button>
+  </nav>
+</aside>
+
+<main class="stage-wrap">
+  <div class="stage" id="stage">
+    <div class="stage-glow"></div>
+    <canvas id="skin3d-canvas"></canvas>
+    <div class="hint" id="hint">Потяни, чтобы повернуть</div>
+  </div>
+</main>
+
+<section class="nick-card">
+  <div class="pin-panel glass" id="pin-panel">
+    <p class="pin-title">Пины</p>
+    <div class="pin-grid" id="pin-grid"></div>
+  </div>
+  <div class="nick-row glass">
+    <div class="nick-info">
+      <span class="username" id="username">Загрузка...</span>
+      <span class="desc" id="description">Описание отсутствует...</span>
+      <a class="namemc" id="namemc" href="https://namemc.com" target="_blank" rel="noopener">NameMC</a>
     </div>
-</div>
+    <button class="slot pin-btn" id="pin-icon" aria-label="Пины">?</button>
+  </div>
+</section>
+
+<div class="toast glass" id="toast"></div>
 
 <script>
-    const API_URL = window.location.origin;
-    const urlParams = new URLSearchParams(window.location.search);
-    const TOKEN = urlParams.get('token');
+const API_URL = window.location.origin;
+const TOKEN = new URLSearchParams(window.location.search).get('token');
+const $ = id => document.getElementById(id);
 
-    const PIN_LABELS = {
-        welcome: "🔺", beta_tester: "💠", pumpkin: "🎃",
-        ghost: "👻", hzmine_plus: "🕳", eagle: "🖐",
-        broom: "🤚", nox_drift: "✋", hoverboard: "👋",
-        personal: "💬", award1: "🥇", award2: "🥈",
-        award3: "🥉", spruce: "🎄", present: "🎁",
-        angry: "💢", letter: "💌"
-    };
+const PIN_LABELS = {
+  welcome: "🔺", beta_tester: "💠", pumpkin: "🎃", ghost: "👻", hzmine_plus: "🕳", eagle: "🖐",
+  broom: "🤚", nox_drift: "✋", hoverboard: "👋", personal: "💬", award1: "🥇", award2: "🥈",
+  award3: "🥉", spruce: "🎄", present: "🎁", angry: "💢", letter: "💌"
+};
 
-    function showAlert(msg) { alert(msg); }
+/* палитра фона */
+let theme = 0;
+setInterval(() => { theme = (theme + 1) % 4; document.body.dataset.theme = theme; }, 12000);
 
-    if (!TOKEN) {
-        document.getElementById('username').textContent = "Нет доступа";
-        document.getElementById('description').textContent = "Открой профиль через кнопку в Telegram-боте.";
-    } else {
-        fetch(`${API_URL}/api/profile?token=${encodeURIComponent(TOKEN)}`)
-        .then(r => {
-            if (!r.ok) throw new Error("Не привязан");
-            return r.json();
-        })
-        .then(profile => {
-            document.getElementById('username').textContent = profile.nick;
+/* блик жидкого стекла идёт за курсором */
+let raf = 0;
+document.addEventListener('pointermove', e => {
+  if (raf) return;
+  raf = requestAnimationFrame(() => {
+    raf = 0;
+    document.querySelectorAll('.glass').forEach(el => {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      el.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+  });
+});
 
-            // Используем NameMC для получения скина по нику
-            const skinUrl = `https://namemc.com/skin/${profile.nick}`;
-            
-            // ВАЖНО: NameMC отдаёт HTML-страницу, а не картинку.
-            // Чтобы получить текстуру, используем прямую ссылку на текстуру через API NameMC.
-            // Но так как NameMC не имеет прямого API для скинов в виде картинки,
-            // используем проверенный прокси, который берёт данные с NameMC.
-            
-            // Самый надёжный вариант — использовать mc-heads.net (он берёт данные с Mojang/NameMC)
-            // или minotar.net. Если они не работают, используем стандартный скин Стива.
-            
-            const fallbackSkin = "https://i.imgur.com/8j4qX8P.png"; // Стандартный Стив (base64 или прямая ссылка)
-            
-            const viewer = new skinview3d.SkinViewer({
-                canvas: document.getElementById("skin3d-canvas"),
-                width: 110,
-                height: 260,
-                skin: `https://mc-heads.net/skin/${profile.nick}` // NameMC не отдаёт прямую картинку, но mc-heads делает это надёжно
-            });
-            
-            viewer.autoRotate = true;
-            viewer.animations.add(skinview3d.IdleAnimation);
-            viewer.camera.position.set(0, 10, 40);
-            viewer.camera.lookAt(0, 0, 0);
+/* меню: наведение на ПК, тап на телефоне */
+const sidebar = $('sidebar');
+const canHover = window.matchMedia('(hover: hover)').matches;
+const setMenu = open => document.body.classList.toggle('menu-open', open);
+if (canHover) {
+  sidebar.addEventListener('mouseenter', () => setMenu(true));
+  sidebar.addEventListener('mouseleave', () => setMenu(false));
+}
+$('brand').addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
+document.addEventListener('click', e => {
+  if (!canHover && !sidebar.contains(e.target)) setMenu(false);
+  if (!$('pin-panel').contains(e.target) && !$('pin-icon').contains(e.target) && !$('nav-pins').contains(e.target)) togglePins(false);
+});
 
-            // Принудительное обновление размеров
-            setTimeout(() => {
-                viewer.width = 110;
-                viewer.height = 260;
-            }, 500);
+function togglePins(force) {
+  const p = $('pin-panel');
+  const open = force === undefined ? !p.classList.contains('open') : force;
+  p.classList.toggle('open', open);
+  $('nav-pins').classList.toggle('selected', open);
+  $('nav-profile').classList.toggle('selected', !open);
+}
+$('pin-icon').addEventListener('click', () => togglePins());
+$('nav-pins').addEventListener('click', () => { togglePins(); if (!canHover) setMenu(false); });
+$('nav-profile').addEventListener('click', () => { togglePins(false); if (!canHover) setMenu(false); });
 
-            loadPins(profile.pins);
-        })
-        .catch(err => {
-            console.error("Ошибка загрузки профиля:", err);
-            document.getElementById('username').textContent = "Не привязан";
-            document.getElementById('description').textContent = "Привяжи аккаунт в игре командой /link и отправь код боту.";
-        });
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* ---------- 3D скин ---------- */
+let viewer = null, resumeTimer = 0;
+function initViewer(nick, skinUrl) {
+  const canvas = $('skin3d-canvas'), stage = $('stage');
+  if (typeof skinview3d === 'undefined') { toast("3D-модель не загрузилась"); return; }
+  viewer = new skinview3d.SkinViewer({ canvas, width: stage.clientWidth || 300, height: stage.clientHeight || 520 });
+  viewer.zoom = 0.85;
+  viewer.autoRotate = true;
+  viewer.autoRotateSpeed = 0.6;
+  try { viewer.animations.add(skinview3d.IdleAnimation); } catch (e) {}
+  try { viewer.controls.enableZoom = false; viewer.controls.enablePan = false; viewer.controls.enableRotate = true; } catch (e) {}
+
+  new ResizeObserver(() => {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (w && h) viewer.setSize(w, h);
+  }).observe(stage);
+
+  // пока крутишь рукой, автовращение стоит; через пару секунд после отпускания возвращается
+  stage.addEventListener('pointerdown', () => {
+    clearTimeout(resumeTimer); viewer.autoRotate = false; $('hint').classList.add('gone');
+  });
+  const resume = () => { clearTimeout(resumeTimer); resumeTimer = setTimeout(() => { viewer.autoRotate = true; }, 2500); };
+  window.addEventListener('pointerup', resume);
+  window.addEventListener('pointercancel', resume);
+
+  // Скин по нику. У NameMC нет открытого API для картинок, поэтому берём скин у сервисов,
+  // которые читают те же данные Mojang, что и NameMC. Если один не ответил, пробуем следующий.
+  const n = encodeURIComponent(nick);
+  const sources = [];
+  if (skinUrl) sources.push(skinUrl);
+  sources.push(`https://mc-heads.net/skin/${n}`, `https://minotar.net/skin/${n}`, `https://crafatar.com/skins/${n}`);
+  (function tryNext(i) {
+    if (i >= sources.length) {
+      toast("Скин не найден, показан стандартный");
+      viewer.loadSkin('https://minotar.net/skin/MHF_Steve').catch(() => {});
+      return;
     }
+    Promise.resolve(viewer.loadSkin(sources[i])).catch(() => tryNext(i + 1));
+  })(0);
+}
 
-    function loadPins(pins) {
-        const sel = document.getElementById('pin-select');
-        sel.innerHTML = "";
-        if (!pins || pins.length === 0) {
-            sel.innerHTML = "<option>Нет доступных пинов</option>";
-            return;
-        }
-        pins.forEach(id => {
-            const opt = document.createElement('option');
-            opt.value = id;
-            opt.textContent = PIN_LABELS[id] || id;
-            sel.appendChild(opt);
-        });
-        sel.addEventListener('change', () => setPin(sel.value));
-    }
+/* ---------- профиль ---------- */
+function setNick(nick) {
+  $('username').textContent = nick;
+  $('namemc').href = 'https://namemc.com/profile/' + encodeURIComponent(nick);
+}
+if (!TOKEN) {
+  $('username').textContent = "Нет доступа";
+  $('description').textContent = "Открой профиль через кнопку в Telegram-боте.";
+  $('namemc').style.display = 'none';
+  initViewer('Steve');
+} else {
+  fetch(`${API_URL}/api/profile?token=${encodeURIComponent(TOKEN)}`)
+    .then(r => { if (!r.ok) throw new Error("Не привязан"); return r.json(); })
+    .then(profile => {
+      setNick(profile.nick);
+      if (profile.description) $('description').textContent = profile.description;
+      initViewer(profile.nick, profile.skinUrl);   // skinUrl необязателен: если бэкенд его отдаёт, он идёт первым
+      loadPins(profile.pins, profile.pin || profile.currentPin);
+    })
+    .catch(err => {
+      console.error("Ошибка загрузки профиля:", err);
+      $('username').textContent = "Не привязан";
+      $('description').textContent = "Привяжи аккаунт в игре командой /link и отправь код боту.";
+      $('namemc').style.display = 'none';
+      initViewer('Steve');
+    });
+}
 
-    function setPin(pinId) {
-        fetch(`${API_URL}/api/setpin?token=${encodeURIComponent(TOKEN)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ pinId })
-        })
-        .then(r => r.json())
-        .then(res => {
-            if (res.ok) {
-                document.getElementById('pin-icon').textContent = PIN_LABELS[pinId] || "?";
-                showAlert("Пин применён: " + pinId);
-            } else {
-                showAlert("Ошибка: " + (res.error || "неизвестно"));
-            }
-        })
-        .catch(err => showAlert("Ошибка сети: " + err));
-    }
+function loadPins(pins, current) {
+  const grid = $('pin-grid');
+  grid.innerHTML = "";
+  if (!pins || pins.length === 0) { grid.innerHTML = '<div class="pin-empty">Нет доступных пинов</div>'; return; }
+  if (current && PIN_LABELS[current]) $('pin-icon').textContent = PIN_LABELS[current];
+  pins.forEach((id, i) => {
+    const b = document.createElement('button');
+    b.className = 'slot' + (id === current ? ' selected' : '');
+    b.textContent = PIN_LABELS[id] || id;
+    b.title = id;
+    b.style.animationDelay = (i * 30) + 'ms';
+    b.addEventListener('click', () => setPin(id, b));
+    grid.appendChild(b);
+  });
+  // добиваем пустыми слотами до полного ряда, минимум два ряда, как в инвентаре
+  const total = Math.max(12, Math.ceil(pins.length / 6) * 6);
+  for (let k = pins.length; k < total; k++) {
+    const e = document.createElement('div'); e.className = 'slot empty'; grid.appendChild(e);
+  }
+}
+
+function setPin(pinId, cell) {
+  fetch(`${API_URL}/api/setpin?token=${encodeURIComponent(TOKEN)}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pinId })
+  })
+  .then(r => r.json())
+  .then(res => {
+    if (res.ok) {
+      const icon = $('pin-icon');
+      icon.textContent = PIN_LABELS[pinId] || "?";
+      icon.classList.remove('bump'); void icon.offsetWidth; icon.classList.add('bump');
+      document.querySelectorAll('#pin-grid .slot').forEach(c => c.classList.remove('selected'));
+      cell.classList.add('selected');
+      toast("Пин применён");
+    } else toast("Ошибка: " + (res.error || "неизвестно"));
+  })
+  .catch(err => toast("Ошибка сети: " + err));
+}
 </script>
-
 </body>
 </html>
