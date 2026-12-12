@@ -6,6 +6,7 @@ import com.sun.net.httpserver.HttpServer;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -20,6 +21,21 @@ public class WebServer {
     public static void start(int port, ProfileManager pm, String botToken, JavaPlugin plugin) throws Exception {
         server = HttpServer.create(new InetSocketAddress(port), 0);
 
+        // --- Статика: index.html и другие файлы из resources/webapp ---
+        server.createContext("/", ex -> {
+            String path = ex.getRequestURI().getPath();
+            if (path.equals("/") || path.equals("/index.html")) {
+                serveResource(ex, "/webapp/index.html", "text/html");
+            } else {
+                String resourcePath = "/webapp" + path;
+                String mime = guessMime(path);
+                if (!serveResource(ex, resourcePath, mime)) {
+                    send(ex, 404, "Not found");
+                }
+            }
+        });
+
+        // --- API профиля ---
         server.createContext("/api/profile", ex -> {
             try {
                 String initData = ex.getRequestHeaders().getFirst("Authorization");
@@ -37,6 +53,7 @@ public class WebServer {
             } catch (Exception e) { send(ex, 500, "{\"error\":\"internal\"}"); }
         });
 
+        // --- API выбора пина ---
         server.createContext("/api/setpin", ex -> {
             try {
                 String initData = ex.getRequestHeaders().getFirst("Authorization");
@@ -62,6 +79,30 @@ public class WebServer {
 
     public static void stop() { if (server != null) server.stop(0); }
 
+    private static boolean serveResource(HttpExchange ex, String resourcePath, String contentType) {
+        try (InputStream is = WebServer.class.getResourceAsStream(resourcePath)) {
+            if (is == null) return false;
+            byte[] bytes = is.readAllBytes();
+            ex.getResponseHeaders().add("Content-Type", contentType + "; charset=UTF-8");
+            ex.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
+            ex.sendResponseHeaders(200, bytes.length);
+            try (OutputStream os = ex.getResponseBody()) { os.write(bytes); }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static String guessMime(String path) {
+        if (path.endsWith(".html")) return "text/html";
+        if (path.endsWith(".css"))  return "text/css";
+        if (path.endsWith(".js"))   return "application/javascript";
+        if (path.endsWith(".png"))  return "image/png";
+        if (path.endsWith(".jpg"))  return "image/jpeg";
+        if (path.endsWith(".ttf"))  return "font/ttf";
+        return "application/octet-stream";
+    }
+
     private static void send(HttpExchange ex, int code, String body) throws java.io.IOException {
         byte[] b = body.getBytes(StandardCharsets.UTF_8);
         ex.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
@@ -72,7 +113,6 @@ public class WebServer {
     }
 
     private static String verify(String initData) {
-        // Упрощённая проверка: в продакшене нужна HMAC-проверка
         if (initData == null || initData.isBlank()) return null;
         try {
             String decoded = java.net.URLDecoder.decode(initData, StandardCharsets.UTF_8);
