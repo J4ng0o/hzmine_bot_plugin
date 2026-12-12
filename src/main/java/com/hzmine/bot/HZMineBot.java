@@ -17,7 +17,6 @@ import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.User;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
-import org.telegram.telegrambots.meta.api.objects.webapp.WebAppInfo;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 
 import java.io.File;
@@ -35,7 +34,7 @@ public class HZMineBot extends TelegramLongPollingBot {
     private final String botUsername = "HZMineBot";
     private final File dataFolder;
     private final ProfileManager profileManager;
-    private final String webappUrl;
+    private final String webUrl; // URL веб-страницы (например, http://5.83.140.250:25853/)
 
     private final Map<Long, String> waitingForApplication = new ConcurrentHashMap<>();
     private final Map<Long, Integer> lastChannelMsg = new ConcurrentHashMap<>();
@@ -73,11 +72,13 @@ public class HZMineBot extends TelegramLongPollingBot {
     private static final String APPLY_MENU_TEXT = """
             Выбери тип заявки, которую хочешь отправить:
 
-            🔹 <b>Жалоба</b> — если ты столкнулся с нарушением правил, читерством или токсичным поведением другого игрока. Опиши ситуацию и приложи доказательства (никнеймы, время).
+            ◦ <b>Жалоба</b> — если ты столкнулся с нарушением правил, читерством или токсичным поведением другого игрока. Опиши ситуацию и приложи доказательства (никнеймы, время).
 
-            🔹 <b>Заявка на вступление</b> — классическая анкета для новых игроков, желающих попасть на сервер. Расскажи о себе и своих целях.
+            ◦ <b>Заявка на вступление</b> — классическая анкета для новых игроков, желающих попасть на сервер. Расскажи о себе и своих целях.
 
-            🔹 <b>Идея</b> — если у тебя есть предложение по улучшению сервера, новый ивент или механика. Мы всегда рады конструктиву!
+            ◦ <b>Идея</b> — если у тебя есть предложение по улучшению сервера, новый ивент или механика. Мы всегда рады конструктиву!
+
+            ◦ <b>Вики</b> — если ты хочешь предложить раздел для нашей вики. Опиши механику.
             """.stripIndent().stripTrailing();
 
     private static final String DONATE_TEXT = """
@@ -95,13 +96,13 @@ public class HZMineBot extends TelegramLongPollingBot {
             """.stripIndent().stripTrailing();
 
     public HZMineBot(DefaultBotOptions options, String token, long adminId, File dataFolder,
-                     ProfileManager pm, String webappUrl) {
+                     ProfileManager pm, String webUrl) {
         super(options, token);
         this.botToken = token;
         this.adminId = adminId;
         this.dataFolder = dataFolder;
         this.profileManager = pm;
-        this.webappUrl = webappUrl;
+        this.webUrl = webUrl;
 
         System.out.println("DEBUG: BOT_TOKEN set=" + (botToken != null && !botToken.isBlank())
                 + ", ADMIN_ID=" + adminId + ", username=" + botUsername);
@@ -148,6 +149,18 @@ public class HZMineBot extends TelegramLongPollingBot {
                 3. Примерная реализация (по желанию):
 
                 <b>Отправь следующим сообщением свой текст идеи.</b>
+                Или нажми «Отмена», чтобы вернуться в меню.
+                """.stripIndent().stripTrailing()));
+
+        applicationTypes.put("apply_wiki", new ApplicationType("Заявка на добавление в вики", """
+                📝 <b>Пример заявки на добавление в вики:</b>
+
+                1. Название предмета/механики/раздела:
+                2. В какой существующий раздел вики это добавить (или новый раздел):
+                3. Краткое описание (что это и зачем):
+                4. Рецепт крафта или способ получения (если применимо):
+
+                <b>Отправь следующим сообщением свой заполненный текст.</b>
                 Или нажми «Отмена», чтобы вернуться в меню.
                 """.stripIndent().stripTrailing()));
     }
@@ -282,6 +295,7 @@ public class HZMineBot extends TelegramLongPollingBot {
             rows.add(Collections.singletonList(button("Подать жалобу", "app_type_complaint")));
             rows.add(Collections.singletonList(button("Подать заявку на вступление", "app_type_join")));
             rows.add(Collections.singletonList(button("Предложить идею", "app_type_idea")));
+            rows.add(Collections.singletonList(button("Предложить добавление в вики", "app_type_wiki")));
             rows.add(Collections.singletonList(button("Отмена", "back")));
             markup.setKeyboard(rows);
 
@@ -296,6 +310,7 @@ public class HZMineBot extends TelegramLongPollingBot {
                 case "complaint": type = applicationTypes.get("apply_complaint"); break;
                 case "join":      type = applicationTypes.get("apply_join"); break;
                 case "idea":      type = applicationTypes.get("apply_idea"); break;
+                case "wiki":      type = applicationTypes.get("apply_wiki"); break;
                 default:
                     answerCallback(call.getId(), "Неизвестный тип заявки.");
                     return;
@@ -522,15 +537,15 @@ public class HZMineBot extends TelegramLongPollingBot {
             photo.setChatId(String.valueOf(chatId));
             photo.setPhoto(new InputFile(photoFile));
             photo.setCaption(WELCOME_TEXT);
-            photo.setReplyMarkup(mainMenuMarkup());
+            photo.setReplyMarkup(mainMenuMarkup(chatId));
             try {
                 execute(photo);
             } catch (TelegramApiException e) {
                 System.out.println("!!! sendMainMenu photo error: " + e);
-                sendText(chatId, WELCOME_TEXT, null, mainMenuMarkup());
+                sendText(chatId, WELCOME_TEXT, null, mainMenuMarkup(chatId));
             }
         } else {
-            sendText(chatId, WELCOME_TEXT, null, mainMenuMarkup());
+            sendText(chatId, WELCOME_TEXT, null, mainMenuMarkup(chatId));
         }
 
         SendMessage channelMsg = new SendMessage();
@@ -549,7 +564,7 @@ public class HZMineBot extends TelegramLongPollingBot {
         }
     }
 
-    private InlineKeyboardMarkup mainMenuMarkup() {
+    private InlineKeyboardMarkup mainMenuMarkup(long chatId) {
         InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(Collections.singletonList(button("Подать заявку", "apply")));
@@ -557,11 +572,14 @@ public class HZMineBot extends TelegramLongPollingBot {
         rows.add(Collections.singletonList(button("Вики", "wiki")));
         rows.add(Collections.singletonList(button("HZMINE+", "donate")));
 
-        if (webappUrl != null && !webappUrl.isBlank()) {
-            InlineKeyboardButton webAppBtn = new InlineKeyboardButton();
-            webAppBtn.setText("Мой профиль");
-            webAppBtn.setWebApp(new WebAppInfo(webappUrl));
-            rows.add(Collections.singletonList(webAppBtn));
+        if (webUrl != null && !webUrl.isBlank()) {
+            String token = profileManager.createToken(String.valueOf(chatId));
+            String url = webUrl + (webUrl.endsWith("/") ? "" : "/") + "?token=" + token;
+
+            InlineKeyboardButton profileBtn = new InlineKeyboardButton();
+            profileBtn.setText("Мой профиль");
+            profileBtn.setUrl(url);
+            rows.add(Collections.singletonList(profileBtn));
         }
 
         markup.setKeyboard(rows);
