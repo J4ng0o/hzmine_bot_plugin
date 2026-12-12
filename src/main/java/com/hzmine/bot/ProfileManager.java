@@ -11,7 +11,6 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.lang.reflect.Type;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 
 public class ProfileManager {
     private final File dataFolder;
@@ -21,9 +20,6 @@ public class ProfileManager {
 
     private Map<String, String> links = new HashMap<>();        // nick -> code
     private Map<String, Profile> profiles = new HashMap<>();    // telegram_id -> profile
-
-    // token -> [telegramId, expireTime]
-    private final Map<String, TokenData> tokens = new ConcurrentHashMap<>();
 
     public ProfileManager(File dataFolder) {
         this.dataFolder = dataFolder;
@@ -53,7 +49,13 @@ public class ProfileManager {
     }
 
     public void link(String telegramId, String nick, String uuid) {
-        profiles.put(telegramId, new Profile(nick, uuid));
+        // Если профиль уже есть — сохраняем его токен, если нет — создаём новый
+        Profile existing = profiles.get(telegramId);
+        String token = (existing != null && existing.token != null)
+                ? existing.token
+                : UUID.randomUUID().toString().replace("-", "");
+
+        profiles.put(telegramId, new Profile(nick, uuid, token));
         saveProfiles();
     }
 
@@ -61,25 +63,24 @@ public class ProfileManager {
         return profiles.get(telegramId);
     }
 
-    /** Создаёт одноразовый токен для доступа к веб-профилю (живёт 5 минут) */
-    public String createToken(String telegramId) {
-        String token = UUID.randomUUID().toString().replace("-", "");
-        tokens.put(token, new TokenData(telegramId, System.currentTimeMillis() + 5 * 60 * 1000));
-        return token;
+    /** Возвращает постоянный токен игрока (или создаёт, если его нет) */
+    public String getOrCreateToken(String telegramId) {
+        Profile p = profiles.get(telegramId);
+        if (p == null) return null;
+        if (p.token == null || p.token.isBlank()) {
+            p.token = UUID.randomUUID().toString().replace("-", "");
+            saveProfiles();
+        }
+        return p.token;
     }
 
-    /** Проверяет токен и возвращает telegramId, если он валиден и не истёк */
-    public String verifyToken(String token) {
+    /** Ищет профиль по токену (постоянному) */
+    public Profile getProfileByToken(String token) {
         if (token == null) return null;
-        TokenData data = tokens.get(token);
-        if (data == null) return null;
-        if (System.currentTimeMillis() > data.expireTime) {
-            tokens.remove(token);
-            return null;
+        for (Profile p : profiles.values()) {
+            if (token.equals(p.token)) return p;
         }
-        // Одноразовый: удаляем после использования
-        tokens.remove(token);
-        return data.telegramId;
+        return null;
     }
 
     public List<String> getUnlockedPins(String uuid) {
@@ -131,15 +132,11 @@ public class ProfileManager {
     public static class Profile {
         public String nick;
         public String uuid;
-        public Profile(String nick, String uuid) { this.nick = nick; this.uuid = uuid; }
-    }
-
-    private static class TokenData {
-        final String telegramId;
-        final long expireTime;
-        TokenData(String telegramId, long expireTime) {
-            this.telegramId = telegramId;
-            this.expireTime = expireTime;
+        public String token;
+        public Profile(String nick, String uuid, String token) {
+            this.nick = nick;
+            this.uuid = uuid;
+            this.token = token;
         }
     }
 }
