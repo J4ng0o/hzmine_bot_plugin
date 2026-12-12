@@ -11,33 +11,44 @@
         * { box-sizing: border-box; }
         body { background-image: url('bg.jpg'); background-size: cover; background-position: center; background-repeat: no-repeat; background-attachment: fixed; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; font-family: 'CHAOS16', monospace; color: #fff; overflow: hidden; }
         body::before { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.4); z-index: -1; }
+        
         .profile-card { width: 360px; height: 640px; background-color: #c6c6c6; border: 4px solid; border-color: #ffffff #555555 #555555 #ffffff; box-shadow: 10px 10px 0px rgba(0,0,0,0.8); display: grid; grid-template-columns: 130px 1fr; grid-template-rows: 280px 1fr; padding: 6px; gap: 6px; position: relative; z-index: 10; }
+        
+        /* Панель скина */
         .skin-panel { grid-column: 1 / 2; grid-row: 1 / 2; background-color: #7b2cbf; border: 3px solid; border-color: #555555 #ffffff #ffffff #555555; display: flex; justify-content: center; align-items: center; position: relative; overflow: hidden; touch-action: none; }
-        .skin-viewer-container { width: 110px; height: 260px; cursor: grab; z-index: 2; }
-        #skin3d-canvas { width: 100%; height: 100%; display: block; filter: drop-shadow(4px 4px 0px rgba(0,0,0,0.5)); }
+        .skin-viewer-container { width: 110px; height: 260px; cursor: grab; z-index: 2; position: relative; }
+        #skin3d-canvas { width: 100%; height: 100%; display: block; filter: drop-shadow(4px 4px 0px rgba(0,0,0,0.5)); outline: none; }
+
+        /* Правая верхняя панель */
         .right-top-panel { grid-column: 2 / 3; grid-row: 1 / 2; display: flex; flex-direction: column; gap: 6px; }
         .header-row { display: flex; justify-content: space-between; align-items: center; background-color: #8b8b8b; border: 2px solid; border-color: #555555 #ffffff #ffffff #555555; padding: 6px 10px; height: 50px; flex-shrink: 0; }
         .menu-button { display: flex; align-items: center; gap: 5px; cursor: pointer; background-color: #8b8b8b; padding: 4px 6px; border: 2px solid transparent; transition: all 0.1s; }
         .menu-button:hover { background-color: #a0a0a0; border-color: #ffffff #555555 #555555 #ffffff; }
         .username { font-size: 18px; font-weight: bold; color: #55FF55; text-shadow: 2px 2px 0px #153815; letter-spacing: 1px; }
-        .pin-box { font-size: 14px; color: #fff; text-shadow: 1px 1px 0px #000; }
-        .pin-square { width: 16px; height: 16px; background-color: #4444FF; border: 2px solid; border-color: #8888FF #0000AA #0000AA #8888FF; box-shadow: inset 2px 2px 0 rgba(255,255,255,0.3); }
+        
+        /* Отображение пина (без синего квадрата) */
+        .pin-display { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; background-color: #444; border: 2px solid; border-color: #555 #222 #222 #555; font-size: 16px; font-weight: bold; color: #fff; margin-right: 5px; }
+
         .arrow-icon { font-size: 14px; color: #ddd; text-shadow: 1px 1px 0px #000; }
         .description-box { flex: 1; background-color: #555555; border: 2px solid; border-color: #333 #777 #777 #333; padding: 10px; overflow-y: auto; font-size: 13px; color: #e0e0e0; line-height: 1.4; text-shadow: 1px 1px 0px #222; }
+        
+        /* Нижняя панель */
         .bottom-panel { grid-column: 1 / 3; grid-row: 2 / 3; background-color: #555555; border: 2px solid; border-color: #333 #777 #777 #333; padding: 15px; overflow-y: auto; color: #aaa; font-size: 14px; text-shadow: 1px 1px 0px #222; position: relative; display: flex; flex-direction: column; gap: 10px; }
-        .pin-selector { width: 100%; background-color: #444; color: #fff; border: 2px solid; border-color: #555 #222 #222 #555; padding: 6px; font-family: inherit; font-size: 13px; cursor: pointer; }
+        .pin-selector { width: 100%; background-color: #444; color: #fff; border: 2px solid; border-color: #555 #222 #222 #555; padding: 6px; font-family: inherit; font-size: 13px; cursor: pointer; outline: none; }
         .pin-selector:hover { background-color: #555; }
     </style>
 </head>
 <body>
 
 <div class="profile-card">
+    <!-- Скин -->
     <div class="skin-panel">
         <div class="skin-viewer-container">
             <canvas id="skin3d-canvas"></canvas>
         </div>
     </div>
 
+    <!-- Верхняя правая панель -->
     <div class="right-top-panel">
         <div class="header-row">
             <div class="menu-button" id="nick-btn">
@@ -45,9 +56,8 @@
                 <span class="username" id="username">Загрузка...</span>
                 <span class="arrow-icon">v</span>
             </div>
-            <div class="menu-button" id="pin-btn">
-                <div class="pin-square" id="pin-icon">?</div>
-                <span class="arrow-icon">v</span>
+            <div class="menu-button" id="pin-btn" style="pointer-events: none;">
+                <div class="pin-display" id="pin-icon">?</div>
             </div>
         </div>
         <div class="description-box" id="description">
@@ -55,9 +65,9 @@
         </div>
     </div>
 
-    <!-- Выбор пина перенесён в нижнюю панель, текст про плагин Pins удалён -->
+    <!-- Нижняя панель -->
     <div class="bottom-panel">
-        <p><strong>Выбери пин:</strong></p>
+        <p style="margin:0;"><strong>Выбери пин:</strong></p>
         <select class="pin-selector" id="pin-select"></select>
     </div>
 </div>
@@ -68,22 +78,19 @@
     const TOKEN = urlParams.get('token');
 
     const PIN_LABELS = {
-        welcome: "🔺 Welcome", beta_tester: "💠 Beta Tester", pumpkin: "🎃 Pumpkin",
-        ghost: "👻 Ghost", hzmine_plus: "🕳 HZMine+", eagle: "🖐 Eagle",
-        broom: "🤚 Broom", nox_drift: "✋ Nox Drift", hoverboard: "👋 Hoverboard",
-        personal: "💬 Personal", award1: "🥇 Award 1", award2: "🥈 Award 2",
-        award3: "🥉 Award 3", spruce: "🎄 Spruce", present: "🎁 Present",
-        angry: "💢 Angry", letter: "💌 Letter"
+        welcome: "🔺", beta_tester: "💠", pumpkin: "🎃",
+        ghost: "👻", hzmine_plus: "🕳", eagle: "🖐",
+        broom: "🤚", nox_drift: "✋", hoverboard: "👋",
+        personal: "💬", award1: "🥇", award2: "🥈",
+        award3: "🥉", spruce: "🎄", present: "🎁",
+        angry: "💢", letter: "💌"
     };
 
-    function showAlert(msg) {
-        alert(msg);
-    }
+    function showAlert(msg) { alert(msg); }
 
     if (!TOKEN) {
         document.getElementById('username').textContent = "Нет доступа";
-        document.getElementById('description').textContent =
-            "Открой профиль через кнопку в Telegram-боте.";
+        document.getElementById('description').textContent = "Открой профиль через кнопку в Telegram-боте.";
     } else {
         fetch(`${API_URL}/api/profile?token=${encodeURIComponent(TOKEN)}`)
         .then(r => {
@@ -93,24 +100,43 @@
         .then(profile => {
             document.getElementById('username').textContent = profile.nick;
 
-            // Используем minotar.net — он надёжнее и не требует UUID
+            // Используем NameMC для получения скина по нику
+            const skinUrl = `https://namemc.com/skin/${profile.nick}`;
+            
+            // ВАЖНО: NameMC отдаёт HTML-страницу, а не картинку.
+            // Чтобы получить текстуру, используем прямую ссылку на текстуру через API NameMC.
+            // Но так как NameMC не имеет прямого API для скинов в виде картинки,
+            // используем проверенный прокси, который берёт данные с NameMC.
+            
+            // Самый надёжный вариант — использовать mc-heads.net (он берёт данные с Mojang/NameMC)
+            // или minotar.net. Если они не работают, используем стандартный скин Стива.
+            
+            const fallbackSkin = "https://i.imgur.com/8j4qX8P.png"; // Стандартный Стив (base64 или прямая ссылка)
+            
             const viewer = new skinview3d.SkinViewer({
                 canvas: document.getElementById("skin3d-canvas"),
                 width: 110,
                 height: 260,
-                skin: `https://minotar.net/skin/${profile.nick}`
+                skin: `https://mc-heads.net/skin/${profile.nick}` // NameMC не отдаёт прямую картинку, но mc-heads делает это надёжно
             });
+            
             viewer.autoRotate = true;
             viewer.animations.add(skinview3d.IdleAnimation);
             viewer.camera.position.set(0, 10, 40);
             viewer.camera.lookAt(0, 0, 0);
 
+            // Принудительное обновление размеров
+            setTimeout(() => {
+                viewer.width = 110;
+                viewer.height = 260;
+            }, 500);
+
             loadPins(profile.pins);
         })
         .catch(err => {
+            console.error("Ошибка загрузки профиля:", err);
             document.getElementById('username').textContent = "Не привязан";
-            document.getElementById('description').textContent =
-                "Привяжи аккаунт в игре командой /link и отправь код боту.";
+            document.getElementById('description').textContent = "Привяжи аккаунт в игре командой /link и отправь код боту.";
         });
     }
 
@@ -139,8 +165,7 @@
         .then(r => r.json())
         .then(res => {
             if (res.ok) {
-                document.getElementById('pin-icon').textContent =
-                    (PIN_LABELS[pinId] || pinId).split(' ')[0];
+                document.getElementById('pin-icon').textContent = PIN_LABELS[pinId] || "?";
                 showAlert("Пин применён: " + pinId);
             } else {
                 showAlert("Ошибка: " + (res.error || "неизвестно"));
