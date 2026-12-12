@@ -48,7 +48,6 @@ public class HZMinePlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        if (bot != null) bot.stop();
         WebServer.stop();
         getLogger().info("HZMineBot выключен.");
     }
