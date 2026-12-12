@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Профиль игрока - HZMINE</title>
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/skinview3d@2.0.0/bundles/skinview3d.bundle.js"></script>
     <style>
@@ -197,100 +196,104 @@
 </div>
 
 <script>
-    // ⚠️ ЗАМЕНИ НА СВОЙ АДРЕС
-    const API_URL = "https://твой-домен:8080";
+    // Получаем tg_id из URL-параметров (передаётся ботом)
+    const urlParams = new URLSearchParams(window.location.search);
+    const tgId = urlParams.get('tg_id');
 
-    const tg = window.Telegram.WebApp;
-    tg.ready();
-
-    const PIN_LABELS = {
-        welcome: "🔺 Welcome",
-        beta_tester: "💠 Beta Tester",
-        pumpkin: "🎃 Pumpkin",
-        ghost: "👻 Ghost",
-        hzmine_plus: "🕳 HZMine+",
-        eagle: "🖐 Eagle",
-        broom: "🤚 Broom",
-        nox_drift: "✋ Nox Drift",
-        hoverboard: "👋 Hoverboard",
-        personal: "💬 Personal",
-        award1: "🥇 Award 1",
-        award2: "🥈 Award 2",
-        award3: "🥉 Award 3",
-        spruce: "🎄 Spruce",
-        present: "🎁 Present",
-        angry: "💢 Angry",
-        letter: "💌 Letter"
-    };
-
-    fetch(`${API_URL}/api/profile`, {
-        headers: { 'Authorization': tg.initData }
-    })
-    .then(r => {
-        if (!r.ok) throw new Error("Не привязан");
-        return r.json();
-    })
-    .then(profile => {
-        document.getElementById('username').textContent = profile.nick;
-
-        const viewer = new skinview3d.SkinViewer({
-            canvas: document.getElementById("skin3d-canvas"),
-            width: 110,
-            height: 260,
-            skin: `https://crafatar.com/skins/${profile.uuid}`
-        });
-        viewer.autoRotate = true;
-        viewer.animations.add(skinview3d.IdleAnimation);
-        viewer.camera.position.set(0, 10, 40);
-        viewer.camera.lookAt(0, 0, 0);
-
-        loadPins(profile.pins);
-    })
-    .catch(err => {
-        document.getElementById('username').textContent = "Не привязан";
+    if (!tgId) {
+        document.getElementById('username').textContent = "Ошибка";
         document.getElementById('description').textContent =
-            "Привяжи аккаунт в игре командой /link и отправь код боту.";
-    });
+            "Открой эту страницу через бота, нажав «Мой профиль».";
+    } else {
+        // API_URL — адрес текущего сервера (без указания порта, если он стандартный)
+        const API_URL = window.location.origin;
 
-    function loadPins(pins) {
-        const sel = document.getElementById('pin-select');
-        sel.innerHTML = "";
+        fetch(`${API_URL}/api/profile?tg_id=${encodeURIComponent(tgId)}`)
+            .then(r => {
+                if (!r.ok) throw new Error("Не привязан");
+                return r.json();
+            })
+            .then(profile => {
+                document.getElementById('username').textContent = profile.nick;
 
-        if (!pins || pins.length === 0) {
-            sel.innerHTML = "<option>Нет доступных пинов</option>";
-            return;
+                const viewer = new skinview3d.SkinViewer({
+                    canvas: document.getElementById("skin3d-canvas"),
+                    width: 110,
+                    height: 260,
+                    skin: `https://crafatar.com/skins/${profile.uuid}`
+                });
+                viewer.autoRotate = true;
+                viewer.animations.add(skinview3d.IdleAnimation);
+                viewer.camera.position.set(0, 10, 40);
+                viewer.camera.lookAt(0, 0, 0);
+
+                loadPins(profile.pins);
+            })
+            .catch(err => {
+                document.getElementById('username').textContent = "Не привязан";
+                document.getElementById('description').textContent =
+                    "Привяжи аккаунт в игре командой /link и отправь код боту.";
+            });
+
+        function loadPins(pins) {
+            const sel = document.getElementById('pin-select');
+            sel.innerHTML = "";
+
+            if (!pins || pins.length === 0) {
+                sel.innerHTML = "<option>Нет доступных пинов</option>";
+                return;
+            }
+
+            const PIN_LABELS = {
+                welcome: "🔺 Welcome",
+                beta_tester: "💠 Beta Tester",
+                pumpkin: "🎃 Pumpkin",
+                ghost: "👻 Ghost",
+                hzmine_plus: "🕳 HZMine+",
+                eagle: "🖐 Eagle",
+                broom: "🤚 Broom",
+                nox_drift: "✋ Nox Drift",
+                hoverboard: "👋 Hoverboard",
+                personal: "💬 Personal",
+                award1: "🥇 Award 1",
+                award2: "🥈 Award 2",
+                award3: "🥉 Award 3",
+                spruce: "🎄 Spruce",
+                present: "🎁 Present",
+                angry: "💢 Angry",
+                letter: "💌 Letter"
+            };
+
+            pins.forEach(id => {
+                const opt = document.createElement('option');
+                opt.value = id;
+                opt.textContent = PIN_LABELS[id] || id;
+                sel.appendChild(opt);
+            });
+
+            sel.addEventListener('change', () => setPin(sel.value));
         }
 
-        pins.forEach(id => {
-            const opt = document.createElement('option');
-            opt.value = id;
-            opt.textContent = PIN_LABELS[id] || id;
-            sel.appendChild(opt);
-        });
-
-        sel.addEventListener('change', () => setPin(sel.value));
-    }
-
-    function setPin(pinId) {
-        fetch(`${API_URL}/api/setpin`, {
-            method: 'POST',
-            headers: {
-                'Authorization': tg.initData,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ pinId })
-        })
-        .then(r => r.json())
-        .then(res => {
-            if (res.ok) {
-                document.getElementById('pin-icon').textContent =
-                    (PIN_LABELS[pinId] || pinId).split(' ')[0];
-                tg.showAlert("Пин применён: " + pinId);
-            } else {
-                tg.showAlert("Ошибка: " + (res.error || "неизвестно"));
-            }
-        })
-        .catch(err => tg.showAlert("Ошибка сети: " + err));
+        function setPin(pinId) {
+            fetch(`${API_URL}/api/setpin`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ tg_id: tgId, pinId })
+            })
+            .then(r => r.json())
+            .then(res => {
+                if (res.ok) {
+                    document.getElementById('pin-icon').textContent =
+                        (PIN_LABELS[pinId] || pinId).split(' ')[0];
+                    alert("Пин применён: " + pinId);
+                } else {
+                    alert("Ошибка: " + (res.error || "неизвестно"));
+                }
+            })
+            .catch(err => alert("Ошибка сети: " + err));
+        }
     }
 </script>
 
