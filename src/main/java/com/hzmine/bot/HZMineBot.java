@@ -34,7 +34,7 @@ public class HZMineBot extends TelegramLongPollingBot {
     private final String botUsername = "HZMineBot";
     private final File dataFolder;
     private final ProfileManager profileManager;
-    private final String webUrl; // URL веб-страницы (например, http://5.83.140.250:25779/)
+    private final String webUrl;
 
     private final Map<Long, String> waitingForApplication = new ConcurrentHashMap<>();
     private final Map<Long, Integer> lastChannelMsg = new ConcurrentHashMap<>();
@@ -574,18 +574,19 @@ public class HZMineBot extends TelegramLongPollingBot {
         rows.add(Collections.singletonList(button("HZMINE+", "donate")));
 
         if (webUrl != null && !webUrl.isBlank()) {
-            String token = profileManager.createToken(String.valueOf(chatId));
-            String base = webUrl.endsWith("/") ? webUrl : webUrl + "/";
-            String url = base + "?token=" + token;
-            System.out.println("DEBUG: mainMenuMarkup webUrl = " + webUrl);
-            System.out.println("DEBUG: profile URL = " + url);
+            String token = profileManager.getOrCreateToken(String.valueOf(chatId));
+            if (token == null) {
+                System.out.println("DEBUG: profile token is null for chatId=" + chatId);
+            } else {
+                String base = webUrl.endsWith("/") ? webUrl : webUrl + "/";
+                String url = base + "?token=" + token;
+                System.out.println("DEBUG: profile URL = " + url);
 
-            InlineKeyboardButton profileBtn = new InlineKeyboardButton();
-            profileBtn.setText("Мой профиль");
-            profileBtn.setUrl(url);
-            rows.add(Collections.singletonList(profileBtn));
-        } else {
-            System.out.println("DEBUG: webUrl is null or blank! webUrl = " + webUrl);
+                InlineKeyboardButton profileBtn = new InlineKeyboardButton();
+                profileBtn.setText("Мой профиль");
+                profileBtn.setUrl(url);
+                rows.add(Collections.singletonList(profileBtn));
+            }
         }
 
         markup.setKeyboard(rows);
