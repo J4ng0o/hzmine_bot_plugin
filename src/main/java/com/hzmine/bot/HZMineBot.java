@@ -34,7 +34,7 @@ public class HZMineBot extends TelegramLongPollingBot {
     private final String botUsername = "HZMineBot";
     private final File dataFolder;
     private final ProfileManager profileManager;
-    private final String webUrl; // URL веб-страницы (например, http://5.83.140.250:25853/)
+    private final String webUrl; // URL веб-страницы (например, http://5.83.140.250:25779/)
 
     private final Map<Long, String> waitingForApplication = new ConcurrentHashMap<>();
     private final Map<Long, Integer> lastChannelMsg = new ConcurrentHashMap<>();
@@ -72,13 +72,13 @@ public class HZMineBot extends TelegramLongPollingBot {
     private static final String APPLY_MENU_TEXT = """
             Выбери тип заявки, которую хочешь отправить:
 
-            ◦ <b>Жалоба</b> — если ты столкнулся с нарушением правил, читерством или токсичным поведением другого игрока. Опиши ситуацию и приложи доказательства (никнеймы, время).
+            🔹 <b>Жалоба</b> — если ты столкнулся с нарушением правил, читерством или токсичным поведением другого игрока. Опиши ситуацию и приложи доказательства (никнеймы, время).
 
-            ◦ <b>Заявка на вступление</b> — классическая анкета для новых игроков, желающих попасть на сервер. Расскажи о себе и своих целях.
+            🔹 <b>Заявка на вступление</b> — классическая анкета для новых игроков, желающих попасть на сервер. Расскажи о себе и своих целях.
 
-            ◦ <b>Идея</b> — если у тебя есть предложение по улучшению сервера, новый ивент или механика. Мы всегда рады конструктиву!
+            🔹 <b>Идея</b> — если у тебя есть предложение по улучшению сервера, новый ивент или механика. Мы всегда рады конструктиву!
 
-            ◦ <b>Вики</b> — если ты хочешь предложить раздел для нашей вики. Опиши механику.
+            🔹 <b>Вики</b> — если ты хочешь предложить новый предмет, механику или раздел для нашей вики. Опиши, что и как должно работать.
             """.stripIndent().stripTrailing();
 
     private static final String DONATE_TEXT = """
@@ -104,6 +104,7 @@ public class HZMineBot extends TelegramLongPollingBot {
         this.profileManager = pm;
         this.webUrl = webUrl;
 
+        System.out.println("DEBUG: HZMineBot initialized with webUrl = " + webUrl);
         System.out.println("DEBUG: BOT_TOKEN set=" + (botToken != null && !botToken.isBlank())
                 + ", ADMIN_ID=" + adminId + ", username=" + botUsername);
 
@@ -574,12 +575,17 @@ public class HZMineBot extends TelegramLongPollingBot {
 
         if (webUrl != null && !webUrl.isBlank()) {
             String token = profileManager.createToken(String.valueOf(chatId));
-            String url = webUrl + (webUrl.endsWith("/") ? "" : "/") + "?token=" + token;
+            String base = webUrl.endsWith("/") ? webUrl : webUrl + "/";
+            String url = base + "?token=" + token;
+            System.out.println("DEBUG: mainMenuMarkup webUrl = " + webUrl);
+            System.out.println("DEBUG: profile URL = " + url);
 
             InlineKeyboardButton profileBtn = new InlineKeyboardButton();
             profileBtn.setText("Мой профиль");
             profileBtn.setUrl(url);
             rows.add(Collections.singletonList(profileBtn));
+        } else {
+            System.out.println("DEBUG: webUrl is null or blank! webUrl = " + webUrl);
         }
 
         markup.setKeyboard(rows);
