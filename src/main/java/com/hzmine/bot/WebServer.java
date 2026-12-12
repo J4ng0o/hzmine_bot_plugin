@@ -6,10 +6,11 @@ import com.sun.net.httpserver.HttpServer;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.io.InputStream;
+import java.io.File;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,20 +18,24 @@ import java.util.Map;
 public class WebServer {
     private static HttpServer server;
     private static final Gson gson = new Gson();
+    private static File dataFolder;
 
     public static void start(int port, ProfileManager pm, String botToken, JavaPlugin plugin) throws Exception {
+        dataFolder = plugin.getDataFolder();
         server = HttpServer.create(new InetSocketAddress(port), 0);
 
-        // --- Статика: index.html и другие файлы из resources/webapp ---
+        // --- Статика: index.html и другие файлы из папки webapp на диске ---
         server.createContext("/", ex -> {
             String path = ex.getRequestURI().getPath();
             if (path.equals("/") || path.equals("/index.html")) {
-                serveResource(ex, "/webapp/index.html", "text/html");
+                if (!serveFile(ex, new File(dataFolder, "webapp/index.html"), "text/html")) {
+                    send(ex, 404, "index.html not found on disk");
+                }
             } else {
-                String resourcePath = "/webapp" + path;
+                File file = new File(dataFolder, "webapp" + path);
                 String mime = guessMime(path);
-                if (!serveResource(ex, resourcePath, mime)) {
-                    send(ex, 404, "Not found");
+                if (!serveFile(ex, file, mime)) {
+                    send(ex, 404, "Not found: " + path);
                 }
             }
         });
@@ -39,10 +44,8 @@ public class WebServer {
         server.createContext("/api/profile", ex -> {
             try {
                 String token = getQueryParam(ex.getRequestURI().getQuery(), "token");
-                String tgId = pm.verifyToken(token);
-                if (tgId == null) { send(ex, 403, "{\"error\":\"forbidden\"}"); return; }
-                ProfileManager.Profile p = pm.getProfile(tgId);
-                if (p == null) { send(ex, 404, "{\"error\":\"not linked\"}"); return; }
+                ProfileManager.Profile p = pm.getProfileByToken(token);
+                if (p == null) { send(ex, 403, "{\"error\":\"forbidden\"}"); return; }
 
                 List<String> pins = pm.getUnlockedPins(p.uuid);
                 Map<String, Object> response = new HashMap<>();
@@ -57,10 +60,8 @@ public class WebServer {
         server.createContext("/api/setpin", ex -> {
             try {
                 String token = getQueryParam(ex.getRequestURI().getQuery(), "token");
-                String tgId = pm.verifyToken(token);
-                if (tgId == null) { send(ex, 403, "{\"error\":\"forbidden\"}"); return; }
-                ProfileManager.Profile p = pm.getProfile(tgId);
-                if (p == null) { send(ex, 404, "{\"error\":\"not linked\"}"); return; }
+                ProfileManager.Profile p = pm.getProfileByToken(token);
+                if (p == null) { send(ex, 403, "{\"error\":\"forbidden\"}"); return; }
 
                 String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                 PinRequest req = gson.fromJson(body, PinRequest.class);
@@ -75,6 +76,7 @@ public class WebServer {
         });
 
         server.start();
+        plugin.getLogger().info("WebServer started on port " + port);
     }
 
     public static void stop() { if (server != null) server.stop(0); }
@@ -90,10 +92,12 @@ public class WebServer {
         return null;
     }
 
-    private static boolean serveResource(HttpExchange ex, String resourcePath, String contentType) {
-        try (InputStream is = WebServer.class.getResourceAsStream(resourcePath)) {
-            if (is == null) return false;
-            byte[] bytes = is.readAllBytes();
+    private static boolean serveFile(HttpExchange ex, File file, String contentType) {
+        if (!file.exists() || !file.isFile()) {
+            return false;
+        }
+        try {
+            byte[] bytes = Files.readAllBytes(file.toPath());
             ex.getResponseHeaders().add("Content-Type", contentType + "; charset=UTF-8");
             ex.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
             ex.sendResponseHeaders(200, bytes.length);
