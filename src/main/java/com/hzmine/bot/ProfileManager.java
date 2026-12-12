@@ -10,10 +10,8 @@ import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.lang.reflect.Type;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class ProfileManager {
     private final File dataFolder;
@@ -23,6 +21,9 @@ public class ProfileManager {
 
     private Map<String, String> links = new HashMap<>();        // nick -> code
     private Map<String, Profile> profiles = new HashMap<>();    // telegram_id -> profile
+
+    // token -> [telegramId, expireTime]
+    private final Map<String, TokenData> tokens = new ConcurrentHashMap<>();
 
     public ProfileManager(File dataFolder) {
         this.dataFolder = dataFolder;
@@ -58,6 +59,27 @@ public class ProfileManager {
 
     public Profile getProfile(String telegramId) {
         return profiles.get(telegramId);
+    }
+
+    /** Создаёт одноразовый токен для доступа к веб-профилю (живёт 5 минут) */
+    public String createToken(String telegramId) {
+        String token = UUID.randomUUID().toString().replace("-", "");
+        tokens.put(token, new TokenData(telegramId, System.currentTimeMillis() + 5 * 60 * 1000));
+        return token;
+    }
+
+    /** Проверяет токен и возвращает telegramId, если он валиден и не истёк */
+    public String verifyToken(String token) {
+        if (token == null) return null;
+        TokenData data = tokens.get(token);
+        if (data == null) return null;
+        if (System.currentTimeMillis() > data.expireTime) {
+            tokens.remove(token);
+            return null;
+        }
+        // Одноразовый: удаляем после использования
+        tokens.remove(token);
+        return data.telegramId;
     }
 
     public List<String> getUnlockedPins(String uuid) {
@@ -110,5 +132,14 @@ public class ProfileManager {
         public String nick;
         public String uuid;
         public Profile(String nick, String uuid) { this.nick = nick; this.uuid = uuid; }
+    }
+
+    private static class TokenData {
+        final String telegramId;
+        final long expireTime;
+        TokenData(String telegramId, long expireTime) {
+            this.telegramId = telegramId;
+            this.expireTime = expireTime;
+        }
     }
 }
