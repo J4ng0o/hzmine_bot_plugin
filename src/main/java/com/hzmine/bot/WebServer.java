@@ -9,6 +9,9 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 public class WebServer {
     private static HttpServer server;
@@ -20,18 +23,24 @@ public class WebServer {
         server.createContext("/api/profile", ex -> {
             try {
                 String initData = ex.getRequestHeaders().getFirst("Authorization");
-                String tgId = verify(initData, botToken);
+                String tgId = verify(initData);
                 if (tgId == null) { send(ex, 403, "{\"error\":\"forbidden\"}"); return; }
                 ProfileManager.Profile p = pm.getProfile(tgId);
                 if (p == null) { send(ex, 404, "{\"error\":\"not linked\"}"); return; }
-                send(ex, 200, gson.toJson(p));
+
+                List<String> pins = pm.getUnlockedPins(p.uuid);
+                Map<String, Object> response = new HashMap<>();
+                response.put("nick", p.nick);
+                response.put("uuid", p.uuid);
+                response.put("pins", pins);
+                send(ex, 200, gson.toJson(response));
             } catch (Exception e) { send(ex, 500, "{\"error\":\"internal\"}"); }
         });
 
         server.createContext("/api/setpin", ex -> {
             try {
                 String initData = ex.getRequestHeaders().getFirst("Authorization");
-                String tgId = verify(initData, botToken);
+                String tgId = verify(initData);
                 if (tgId == null) { send(ex, 403, "{\"error\":\"forbidden\"}"); return; }
                 ProfileManager.Profile p = pm.getProfile(tgId);
                 if (p == null) { send(ex, 404, "{\"error\":\"not linked\"}"); return; }
@@ -57,13 +66,13 @@ public class WebServer {
         byte[] b = body.getBytes(StandardCharsets.UTF_8);
         ex.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
         ex.getResponseHeaders().add("Access-Control-Allow-Headers", "Authorization, Content-Type");
+        ex.getResponseHeaders().add("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
         ex.sendResponseHeaders(code, b.length);
         try (OutputStream os = ex.getResponseBody()) { os.write(b); }
     }
 
-    private static String verify(String initData, String botToken) {
+    private static String verify(String initData) {
         // Упрощённая проверка: в продакшене нужна HMAC-проверка
-        // Для быстрого старта — просто извлечь user.id из initData
         if (initData == null || initData.isBlank()) return null;
         try {
             String decoded = java.net.URLDecoder.decode(initData, StandardCharsets.UTF_8);
