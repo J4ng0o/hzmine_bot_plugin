@@ -18,12 +18,21 @@ public class HZMinePlugin extends JavaPlugin {
             saveResource("images/" + img, false);
         }
 
+        // --- Сохраняем файлы веб-страницы на диск (один раз) ---
+        saveResource("webapp/index.html", false);
+        saveResource("webapp/bg.jpg", false);
+        saveResource("webapp/logo.png", false);
+
         profileManager = new ProfileManager(getDataFolder());
 
         String token = getConfig().getString("bot-token", "");
         long adminId = getConfig().getLong("admin-id", 0);
         String webappUrl = getConfig().getString("webapp-url", "");
         int httpPort = getConfig().getInt("http-port", 8080);
+
+        // --- ОТЛАДКА: смотрим, что реально прочитано из config.yml ---
+        getLogger().info("DEBUG: config webapp-url = " + webappUrl);
+        getLogger().info("DEBUG: config http-port = " + httpPort);
 
         if (token == null || token.isBlank() || token.equals("ВСТАВЬ_СЮДА_ТОКЕН")) {
             getLogger().severe("!!! BOT_TOKEN не задан в config.yml. Плагин не запущен.");
