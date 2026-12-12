@@ -2,6 +2,7 @@ package com.hzmine.bot;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import org.bukkit.Bukkit;
 import org.telegram.telegrambots.bots.DefaultBotOptions;
 import org.telegram.telegrambots.bots.TelegramLongPollingBot;
 import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
@@ -16,6 +17,7 @@ import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.User;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
+import org.telegram.telegrambots.meta.api.objects.webapp.WebAppInfo;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 
 import java.io.File;
@@ -32,6 +34,8 @@ public class HZMineBot extends TelegramLongPollingBot {
     private final long adminId;
     private final String botUsername = "HZMineBot";
     private final File dataFolder;
+    private final ProfileManager profileManager;
+    private final String webappUrl;
 
     private final Map<Long, String> waitingForApplication = new ConcurrentHashMap<>();
     private final Map<Long, Integer> lastChannelMsg = new ConcurrentHashMap<>();
@@ -69,11 +73,11 @@ public class HZMineBot extends TelegramLongPollingBot {
     private static final String APPLY_MENU_TEXT = """
             Выбери тип заявки, которую хочешь отправить:
 
-            <b>Жалоба</b> — если ты столкнулся с нарушением правил, читерством или токсичным поведением другого игрока. Опиши ситуацию и приложи доказательства (никнеймы, время).
+            🔹 <b>Жалоба</b> — если ты столкнулся с нарушением правил, читерством или токсичным поведением другого игрока. Опиши ситуацию и приложи доказательства (никнеймы, время).
 
-            <b>Заявка на вступление</b> — классическая анкета для новых игроков, желающих попасть на сервер. Расскажи о себе и своих целях.
+            🔹 <b>Заявка на вступление</b> — классическая анкета для новых игроков, желающих попасть на сервер. Расскажи о себе и своих целях.
 
-            <b>Идея</b> — если у тебя есть предложение по улучшению сервера, новый ивент или механика. Мы всегда рады конструктиву!
+            🔹 <b>Идея</b> — если у тебя есть предложение по улучшению сервера, новый ивент или механика. Мы всегда рады конструктиву!
             """.stripIndent().stripTrailing();
 
     private static final String DONATE_TEXT = """
@@ -90,11 +94,14 @@ public class HZMineBot extends TelegramLongPollingBot {
             Приобрести HZMINE+ можно <a href="https://hzmine.millida.trade">тут</a>
             """.stripIndent().stripTrailing();
 
-    public HZMineBot(DefaultBotOptions options, String token, long adminId, File dataFolder) {
+    public HZMineBot(DefaultBotOptions options, String token, long adminId, File dataFolder,
+                     ProfileManager pm, String webappUrl) {
         super(options, token);
         this.botToken = token;
         this.adminId = adminId;
         this.dataFolder = dataFolder;
+        this.profileManager = pm;
+        this.webappUrl = webappUrl;
 
         System.out.println("DEBUG: BOT_TOKEN set=" + (botToken != null && !botToken.isBlank())
                 + ", ADMIN_ID=" + adminId + ", username=" + botUsername);
@@ -103,14 +110,10 @@ public class HZMineBot extends TelegramLongPollingBot {
     }
 
     @Override
-    public String getBotUsername() {
-        return botUsername;
-    }
+    public String getBotUsername() { return botUsername; }
 
     @Override
-    public String getBotToken() {
-        return botToken;
-    }
+    public String getBotToken() { return botToken; }
 
     private void initApplicationTypes() {
         applicationTypes.put("apply_complaint", new ApplicationType("Жалоба", """
@@ -168,6 +171,19 @@ public class HZMineBot extends TelegramLongPollingBot {
     private void handleMessage(Message message) {
         long chatId = message.getChatId();
         String text = message.getText();
+
+        // Привязка через код HZ-XXXX
+        if (text != null && text.startsWith("HZ-")) {
+            String nick = profileManager.consumeCode(text.trim());
+            if (nick == null) {
+                sendText(chatId, "❌ Код не найден или уже использован.", null, null);
+                return;
+            }
+            String uuid = Bukkit.getOfflinePlayer(nick).getUniqueId().toString();
+            profileManager.link(String.valueOf(message.getFrom().getId()), nick, uuid);
+            sendText(chatId, "✅ Аккаунт привязан к нику " + nick, null, null);
+            return;
+        }
 
         if (text != null && text.startsWith("/start")) {
             waitingForApplication.remove(chatId);
@@ -540,6 +556,14 @@ public class HZMineBot extends TelegramLongPollingBot {
         rows.add(Collections.singletonList(button("С чего начать?", "start_guide")));
         rows.add(Collections.singletonList(button("Вики", "wiki")));
         rows.add(Collections.singletonList(button("HZMINE+", "donate")));
+
+        if (webappUrl != null && !webappUrl.isBlank()) {
+            InlineKeyboardButton webAppBtn = new InlineKeyboardButton();
+            webAppBtn.setText("Мой профиль");
+            webAppBtn.setWebApp(new WebAppInfo(webappUrl));
+            rows.add(Collections.singletonList(webAppBtn));
+        }
+
         markup.setKeyboard(rows);
         return markup;
     }
