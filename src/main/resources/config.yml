@@ -1,4 +1,4 @@
 bot-token: "7412378342:AAHRXPec0CnkgdaAepRCUsmGOloBYsRZ51k"
 admin-id: 5393418168
-webapp-url: "https://твой-домен/webapp/index.html"
-http-port: 8080
+webapp-url: "http://5.83.140.250:25853/"
+http-port: 25853
