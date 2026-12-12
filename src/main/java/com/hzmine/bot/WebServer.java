@@ -35,14 +35,21 @@ public class WebServer {
             }
         });
 
-        // --- API профиля ---
+        // --- API профиля (GET, tg_id в query) ---
         server.createContext("/api/profile", ex -> {
             try {
-                String initData = ex.getRequestHeaders().getFirst("Authorization");
-                String tgId = verify(initData);
-                if (tgId == null) { send(ex, 403, "{\"error\":\"forbidden\"}"); return; }
+                String query = ex.getRequestURI().getQuery();
+                String tgId = getParam(query, "tg_id");
+                if (tgId == null || tgId.isBlank()) {
+                    send(ex, 400, "{\"error\":\"missing tg_id\"}");
+                    return;
+                }
+
                 ProfileManager.Profile p = pm.getProfile(tgId);
-                if (p == null) { send(ex, 404, "{\"error\":\"not linked\"}"); return; }
+                if (p == null) {
+                    send(ex, 404, "{\"error\":\"not linked\"}");
+                    return;
+                }
 
                 List<String> pins = pm.getUnlockedPins(p.uuid);
                 Map<String, Object> response = new HashMap<>();
@@ -50,28 +57,35 @@ public class WebServer {
                 response.put("uuid", p.uuid);
                 response.put("pins", pins);
                 send(ex, 200, gson.toJson(response));
-            } catch (Exception e) { send(ex, 500, "{\"error\":\"internal\"}"); }
+            } catch (Exception e) {
+                send(ex, 500, "{\"error\":\"internal\"}");
+            }
         });
 
-        // --- API выбора пина ---
+        // --- API выбора пина (POST, tg_id в теле JSON) ---
         server.createContext("/api/setpin", ex -> {
             try {
-                String initData = ex.getRequestHeaders().getFirst("Authorization");
-                String tgId = verify(initData);
-                if (tgId == null) { send(ex, 403, "{\"error\":\"forbidden\"}"); return; }
-                ProfileManager.Profile p = pm.getProfile(tgId);
-                if (p == null) { send(ex, 404, "{\"error\":\"not linked\"}"); return; }
-
                 String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                 PinRequest req = gson.fromJson(body, PinRequest.class);
-                if (req == null || req.pinId == null) { send(ex, 400, "{\"error\":\"bad request\"}"); return; }
+                if (req == null || req.tg_id == null || req.pinId == null) {
+                    send(ex, 400, "{\"error\":\"bad request\"}");
+                    return;
+                }
+
+                ProfileManager.Profile p = pm.getProfile(req.tg_id);
+                if (p == null) {
+                    send(ex, 404, "{\"error\":\"not linked\"}");
+                    return;
+                }
 
                 Bukkit.getScheduler().runTask(plugin, () ->
                         Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
                                 "pins set " + req.pinId + " " + p.nick));
 
                 send(ex, 200, "{\"ok\":true}");
-            } catch (Exception e) { send(ex, 500, "{\"error\":\"internal\"}"); }
+            } catch (Exception e) {
+                send(ex, 500, "{\"error\":\"internal\"}");
+            }
         });
 
         server.start();
@@ -106,24 +120,26 @@ public class WebServer {
     private static void send(HttpExchange ex, int code, String body) throws java.io.IOException {
         byte[] b = body.getBytes(StandardCharsets.UTF_8);
         ex.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
-        ex.getResponseHeaders().add("Access-Control-Allow-Headers", "Authorization, Content-Type");
+        ex.getResponseHeaders().add("Access-Control-Allow-Headers", "Content-Type");
         ex.getResponseHeaders().add("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
         ex.sendResponseHeaders(code, b.length);
         try (OutputStream os = ex.getResponseBody()) { os.write(b); }
     }
 
-    private static String verify(String initData) {
-        if (initData == null || initData.isBlank()) return null;
-        try {
-            String decoded = java.net.URLDecoder.decode(initData, StandardCharsets.UTF_8);
-            int i = decoded.indexOf("\"id\":");
-            if (i < 0) return null;
-            int start = i + 5;
-            int end = start;
-            while (end < decoded.length() && Character.isDigit(decoded.charAt(end))) end++;
-            return decoded.substring(start, end);
-        } catch (Exception e) { return null; }
+    // Извлечение параметра из query-строки
+    private static String getParam(String query, String key) {
+        if (query == null) return null;
+        for (String pair : query.split("&")) {
+            String[] kv = pair.split("=", 2);
+            if (kv.length == 2 && kv[0].equals(key)) {
+                return java.net.URLDecoder.decode(kv[1], StandardCharsets.UTF_8);
+            }
+        }
+        return null;
     }
 
-    private static class PinRequest { String pinId; }
+    private static class PinRequest {
+        String tg_id;
+        String pinId;
+    }
 }
