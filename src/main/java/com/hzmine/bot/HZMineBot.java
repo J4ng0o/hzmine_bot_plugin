@@ -2,7 +2,6 @@ package com.hzmine.bot;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import org.bukkit.Bukkit;
 import org.telegram.telegrambots.bots.DefaultBotOptions;
 import org.telegram.telegrambots.bots.TelegramLongPollingBot;
 import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
@@ -33,8 +32,6 @@ public class HZMineBot extends TelegramLongPollingBot {
     private final long adminId;
     private final String botUsername = "HZMineBot";
     private final File dataFolder;
-    private final ProfileManager profileManager;
-    private final String webUrl;
 
     private final Map<Long, String> waitingForApplication = new ConcurrentHashMap<>();
     private final Map<Long, Integer> lastChannelMsg = new ConcurrentHashMap<>();
@@ -77,8 +74,6 @@ public class HZMineBot extends TelegramLongPollingBot {
             🔹 <b>Заявка на вступление</b> — классическая анкета для новых игроков, желающих попасть на сервер. Расскажи о себе и своих целях.
 
             🔹 <b>Идея</b> — если у тебя есть предложение по улучшению сервера, новый ивент или механика. Мы всегда рады конструктиву!
-
-            🔹 <b>Вики</b> — если ты хочешь предложить новый предмет, механику или раздел для нашей вики. Опиши, что и как должно работать.
             """.stripIndent().stripTrailing();
 
     private static final String DONATE_TEXT = """
@@ -95,16 +90,12 @@ public class HZMineBot extends TelegramLongPollingBot {
             Приобрести HZMINE+ можно <a href="https://hzmine.millida.trade">тут</a>
             """.stripIndent().stripTrailing();
 
-    public HZMineBot(DefaultBotOptions options, String token, long adminId, File dataFolder,
-                     ProfileManager pm, String webUrl) {
+    public HZMineBot(DefaultBotOptions options, String token, long adminId, File dataFolder) {
         super(options, token);
         this.botToken = token;
         this.adminId = adminId;
         this.dataFolder = dataFolder;
-        this.profileManager = pm;
-        this.webUrl = webUrl;
 
-        System.out.println("DEBUG: HZMineBot initialized with webUrl = " + webUrl);
         System.out.println("DEBUG: BOT_TOKEN set=" + (botToken != null && !botToken.isBlank())
                 + ", ADMIN_ID=" + adminId + ", username=" + botUsername);
 
@@ -112,10 +103,14 @@ public class HZMineBot extends TelegramLongPollingBot {
     }
 
     @Override
-    public String getBotUsername() { return botUsername; }
+    public String getBotUsername() {
+        return botUsername;
+    }
 
     @Override
-    public String getBotToken() { return botToken; }
+    public String getBotToken() {
+        return botToken;
+    }
 
     private void initApplicationTypes() {
         applicationTypes.put("apply_complaint", new ApplicationType("Жалоба", """
@@ -186,16 +181,8 @@ public class HZMineBot extends TelegramLongPollingBot {
         long chatId = message.getChatId();
         String text = message.getText();
 
-        // Привязка через код HZ-XXXX
         if (text != null && text.startsWith("HZ-")) {
-            String nick = profileManager.consumeCode(text.trim());
-            if (nick == null) {
-                sendText(chatId, "❌ Код не найден или уже использован.", null, null);
-                return;
-            }
-            String uuid = Bukkit.getOfflinePlayer(nick).getUniqueId().toString();
-            profileManager.link(String.valueOf(message.getFrom().getId()), nick, uuid);
-            sendText(chatId, "✅ Аккаунт привязан к нику " + nick, null, null);
+            sendText(chatId, "Код принят. (Привязка отключена в этой версии)", null, null);
             return;
         }
 
@@ -538,15 +525,15 @@ public class HZMineBot extends TelegramLongPollingBot {
             photo.setChatId(String.valueOf(chatId));
             photo.setPhoto(new InputFile(photoFile));
             photo.setCaption(WELCOME_TEXT);
-            photo.setReplyMarkup(mainMenuMarkup(chatId));
+            photo.setReplyMarkup(mainMenuMarkup());
             try {
                 execute(photo);
             } catch (TelegramApiException e) {
                 System.out.println("!!! sendMainMenu photo error: " + e);
-                sendText(chatId, WELCOME_TEXT, null, mainMenuMarkup(chatId));
+                sendText(chatId, WELCOME_TEXT, null, mainMenuMarkup());
             }
         } else {
-            sendText(chatId, WELCOME_TEXT, null, mainMenuMarkup(chatId));
+            sendText(chatId, WELCOME_TEXT, null, mainMenuMarkup());
         }
 
         SendMessage channelMsg = new SendMessage();
@@ -565,30 +552,13 @@ public class HZMineBot extends TelegramLongPollingBot {
         }
     }
 
-    private InlineKeyboardMarkup mainMenuMarkup(long chatId) {
+    private InlineKeyboardMarkup mainMenuMarkup() {
         InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(Collections.singletonList(button("Подать заявку", "apply")));
         rows.add(Collections.singletonList(button("С чего начать?", "start_guide")));
         rows.add(Collections.singletonList(button("Вики", "wiki")));
         rows.add(Collections.singletonList(button("HZMINE+", "donate")));
-
-        if (webUrl != null && !webUrl.isBlank()) {
-            String token = profileManager.getOrCreateToken(String.valueOf(chatId));
-            if (token == null) {
-                System.out.println("DEBUG: profile token is null for chatId=" + chatId);
-            } else {
-                String base = webUrl.endsWith("/") ? webUrl : webUrl + "/";
-                String url = base + "?token=" + token;
-                System.out.println("DEBUG: profile URL = " + url);
-
-                InlineKeyboardButton profileBtn = new InlineKeyboardButton();
-                profileBtn.setText("Мой профиль");
-                profileBtn.setUrl(url);
-                rows.add(Collections.singletonList(profileBtn));
-            }
-        }
-
         markup.setKeyboard(rows);
         return markup;
     }
