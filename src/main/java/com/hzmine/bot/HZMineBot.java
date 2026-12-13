@@ -38,9 +38,9 @@ public class HZMineBot extends TelegramLongPollingBot {
     private final Map<String, ApplicationType> applicationTypes = new LinkedHashMap<>();
 
     private static final String WELCOME_TEXT =
-            "Привет! Я, бот сервера HZMINE. Здесь ты можешь купить HZMINE+, " +
-            "ознакомиться с самой важной информацией для игры на сервере, " +
-            "подать заявку на вступление, а так же узнать с чего начать!";
+            "Привет! Я, бот сервера HZMINE. Здесь ты можешь купить HZMINE+," +
+            "ознакомиться с самой важной информацией для игры на сервере," +
+            "Создать обращение, а так же узнать с чего начать!";
 
     private static final String CHANNEL_TEXT =
             "Так же у нас есть [новостной канал](https://t.me/hzminechannel), советую подписаться.";
