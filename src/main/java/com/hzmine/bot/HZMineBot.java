@@ -557,7 +557,7 @@ public class HZMineBot extends TelegramLongPollingBot {
     private InlineKeyboardMarkup mainMenuMarkup() {
         InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        rows.add(Collections.singletonList(button("Подать заявку", "apply")));
+        rows.add(Collections.singletonList(button("Создать обращение", "apply")));
         rows.add(Collections.singletonList(button("С чего начать?", "start_guide")));
         rows.add(Collections.singletonList(button("Вики", "wiki")));
         rows.add(Collections.singletonList(button("HZMINE+", "donate")));
