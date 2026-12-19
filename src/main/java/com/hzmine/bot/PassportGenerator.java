@@ -27,9 +27,12 @@ public class PassportGenerator {
     private static final int PIN_ICON_SIZE = 56;
     private static final int PIN_ICON_GAP = 14;
 
-    // Внутренний отступ для аватарки и HZMINE+ (уменьшен, чтобы картинки были крупнее)
+    // Внутренние отступы
     private static final int TG_PADDING = 4;
     private static final int PLUS_PADDING = 8;
+
+    // Отступ между подписью и значением (вместо пробела)
+    private static final int LABEL_VALUE_GAP = 12;
 
     private static final Color TEXT_COLOR = new Color(43, 36, 28);
     private static final Color PIN_BG_COLOR = new Color(138, 107, 72, 180);
@@ -53,7 +56,7 @@ public class PassportGenerator {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 
-        // 1. Скин (фронтальный 2D-бюст) — вписываем целиком, без зума, с отступом от рамки
+        // 1. Скин (фронтальный 2D-бюст)
         try {
             BufferedImage skin = downloadSkinBust(uuid, nick);
             if (skin != null) {
@@ -65,14 +68,14 @@ public class PassportGenerator {
             System.out.println("!!! Не удалось загрузить скин для " + nick + ": " + e);
         }
 
-        // 2. Аватар Telegram — почти на весь квадрат
+        // 2. Аватар Telegram
         if (telegramAvatar != null) {
             drawImageCover(g, telegramAvatar,
                     TG_X + TG_PADDING, TG_Y + TG_PADDING,
                     TG_W - TG_PADDING * 2, TG_H - TG_PADDING * 2);
         }
 
-        // 3. Пин HZMINE+ — с небольшим отступом
+        // 3. Пин HZMINE+
         boolean hasPlus = pins != null && pins.unlocked != null && pins.unlocked.contains("hzmine_plus");
         if (hasPlus) {
             drawPin(g, "hzmine_plus",
@@ -96,14 +99,20 @@ public class PassportGenerator {
             drawPin(g, currentPin, pinX, pinY, PIN_ICON_SIZE, PIN_ICON_SIZE);
         }
 
-        // 5. Строка 2: первые 8 символов UUID
+        // 5. Строка 2: UUID — подпись и значение отдельно (без пробела в шрифте)
         String shortUuid = (uuid != null && uuid.length() >= 8) ? uuid.substring(0, 8) : String.valueOf(uuid);
         g.setFont(getChaosFont(Font.PLAIN, 32));
-        g.drawString("UUID: " + shortUuid, LINE2_X, LINE2_BASELINE_Y);
+        FontMetrics fmUuid = g.getFontMetrics();
+        g.drawString("UUID:", LINE2_X, LINE2_BASELINE_Y);
+        int uuidValueX = LINE2_X + fmUuid.stringWidth("UUID:") + LABEL_VALUE_GAP;
+        g.drawString(shortUuid, uuidValueX, LINE2_BASELINE_Y);
 
-        // 6. Строка 3: дата привязки
+        // 6. Строка 3: дата привязки — подпись и значение отдельно
         g.setFont(getChaosFont(Font.PLAIN, 32));
-        g.drawString("Привязан: " + formatDate(linkedAt), LINE3_X, LINE3_BASELINE_Y);
+        FontMetrics fmDate = g.getFontMetrics();
+        g.drawString("Привязан:", LINE3_X, LINE3_BASELINE_Y);
+        int dateValueX = LINE3_X + fmDate.stringWidth("Привязан:") + LABEL_VALUE_GAP;
+        g.drawString(formatDate(linkedAt), dateValueX, LINE3_BASELINE_Y);
 
         g.dispose();
 
