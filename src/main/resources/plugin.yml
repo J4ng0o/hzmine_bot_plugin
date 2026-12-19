@@ -2,7 +2,7 @@ name: HZMineBot
 version: 1.0.0
 main: com.hzmine.bot.HZMinePlugin
 api-version: '26.2'
-description: Telegram bot + Mini App for HZMINE
+description: Telegram bot for HZMINE
 commands:
   link:
     description: Привязать Telegram аккаунт
