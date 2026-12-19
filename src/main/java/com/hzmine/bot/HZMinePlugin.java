@@ -8,23 +8,39 @@ import org.telegram.telegrambots.bots.DefaultBotOptions;
 import org.telegram.telegrambots.meta.TelegramBotsApi;
 import org.telegram.telegrambots.updatesreceivers.DefaultBotSession;
 
+import java.io.File;
+
 public class HZMinePlugin extends JavaPlugin {
 
     private HZMineBot bot;
     private ProfileManager profileManager;
     private LinkCodeManager linkCodeManager;
+    private PinsReader pinsReader;
+    private PassportGenerator passportGenerator;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
 
+        // Распаковываем ресурсы
         saveResource("wiki.json", false);
-        for (String img : new String[]{"hello.png", "donate.png", "apply.png", "rules.png", "wiki.png", "sis.jpg"}) {
+        for (String img : new String[]{
+                "hello.png", "donate.png", "apply.png", "rules.png",
+                "wiki.png", "sis.jpg", "passport.png"
+        }) {
             saveResource("images/" + img, false);
         }
 
+        // Менеджеры
         profileManager = new ProfileManager(getDataFolder());
         linkCodeManager = new LinkCodeManager();
+
+        // Пины лежат в plugins/Pins/playerdata.yml (или players.txt)
+        File pinsFolder = new File(getDataFolder().getParentFile(), "Pins");
+        pinsReader = new PinsReader(pinsFolder);
+
+        // Генератор паспорта
+        passportGenerator = new PassportGenerator(new File(getDataFolder(), "images"));
 
         String token = getConfig().getString("bot-token", "");
         long adminId = getConfig().getLong("admin-id", 0);
@@ -36,7 +52,8 @@ public class HZMinePlugin extends JavaPlugin {
 
         try {
             TelegramBotsApi api = new TelegramBotsApi(DefaultBotSession.class);
-            bot = new HZMineBot(new DefaultBotOptions(), token, adminId, getDataFolder(), profileManager, linkCodeManager);
+            bot = new HZMineBot(new DefaultBotOptions(), token, adminId, getDataFolder(),
+                    profileManager, linkCodeManager, pinsReader, passportGenerator);
             api.registerBot(bot);
             getLogger().info("HZMineBot успешно запущен!");
         } catch (Exception e) {
