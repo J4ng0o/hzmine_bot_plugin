@@ -5,6 +5,8 @@ import com.google.gson.JsonParser;
 import org.telegram.telegrambots.bots.DefaultBotOptions;
 import org.telegram.telegrambots.bots.TelegramLongPollingBot;
 import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
+import org.telegram.telegrambots.meta.api.methods.GetFile;
+import org.telegram.telegrambots.meta.api.methods.GetUserProfilePhotos;
 import org.telegram.telegrambots.meta.api.methods.send.SendDocument;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.methods.send.SendPhoto;
@@ -12,14 +14,18 @@ import org.telegram.telegrambots.meta.api.methods.updatingmessages.DeleteMessage
 import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
 import org.telegram.telegrambots.meta.api.objects.InputFile;
 import org.telegram.telegrambots.meta.api.objects.Message;
+import org.telegram.telegrambots.meta.api.objects.PhotoSize;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.User;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.FileReader;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -339,11 +345,13 @@ public class HZMineBot extends TelegramLongPollingBot {
             } else {
                 try {
                     PinsReader.PinData pins = pinsReader.read(p.uuid);
-                    File img = passportGenerator.generate(p.nick, p.uuid, pins);
+                    BufferedImage tgAvatar = fetchTelegramAvatar(chatId);
+                    File img = passportGenerator.generate(p.nick, p.uuid, pins, p.linkedAt, tgAvatar);
+
                     SendPhoto photo = new SendPhoto();
                     photo.setChatId(String.valueOf(chatId));
                     photo.setPhoto(new InputFile(img));
-                    photo.setCaption("🪪 Паспорт HZMINE\n\nНик: " + p.nick + "\nUUID: " + p.uuid);
+                    photo.setCaption("🪪 Паспорт HZMINE\n\nНик: " + p.nick);
                     photo.setReplyMarkup(backMarkup("back"));
                     execute(photo);
                     img.delete();
@@ -391,6 +399,36 @@ public class HZMineBot extends TelegramLongPollingBot {
 
         } else {
             answerCallback(call.getId(), null);
+        }
+    }
+
+    private BufferedImage fetchTelegramAvatar(long telegramId) {
+        try {
+            GetUserProfilePhotos req = new GetUserProfilePhotos();
+            req.setUserId(telegramId);
+            req.setOffset(0);
+            req.setLimit(1);
+
+            GetUserProfilePhotos resp = execute(req);
+            if (resp == null || resp.getTotalCount() == 0 || resp.getPhotos().isEmpty()) {
+                return null;
+            }
+
+            List<PhotoSize> sizes = resp.getPhotos().get(0);
+            if (sizes == null || sizes.isEmpty()) return null;
+
+            PhotoSize best = sizes.get(sizes.size() - 1);
+            String fileId = best.getFileId();
+
+            GetFile getFile = new GetFile(fileId);
+            org.telegram.telegrambots.meta.api.objects.File tgFile = execute(getFile);
+            String filePath = tgFile.getFilePath();
+
+            URL url = new URL("https://api.telegram.org/file/bot" + botToken + "/" + filePath);
+            return ImageIO.read(url);
+        } catch (Exception e) {
+            System.out.println("!!! Не удалось получить аватар Telegram: " + e);
+            return null;
         }
     }
 
