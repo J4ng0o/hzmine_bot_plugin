@@ -9,6 +9,10 @@ import org.telegram.telegrambots.meta.TelegramBotsApi;
 import org.telegram.telegrambots.updatesreceivers.DefaultBotSession;
 
 import java.io.File;
+import java.net.URL;
+import java.util.Enumeration;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 
 public class HZMinePlugin extends JavaPlugin {
 
@@ -29,29 +33,23 @@ public class HZMinePlugin extends JavaPlugin {
             getLogger().warning("В JAR нет ресурса wiki.json — пропускаю.");
         }
 
-        // Картинки — безопасно, чтобы плагин не падал, если чего-то нет
-        String[] images = {
-                "hello.png", "donate.png", "apply.png", "rules.png",
-                "wiki.png", "sis.jpg", "passport.png", "hzmine_plus.png"
-        };
-        for (String img : images) {
-            String path = "images/" + img;
-            if (getResource(path) != null) {
-                saveResource(path, false);
-            } else {
-                getLogger().warning("В JAR нет ресурса " + path + " — пропускаю.");
-            }
+        // Все картинки из images/
+        copyAllImages();
+
+        // Шрифт CHAOS16
+        if (getResource("fonts/chaos16.ttf") != null) {
+            saveResource("fonts/chaos16.ttf", false);
+        } else {
+            getLogger().warning("В JAR нет fonts/chaos16.ttf — будет использован SansSerif.");
         }
 
         // Менеджеры
         profileManager = new ProfileManager(getDataFolder());
         linkCodeManager = new LinkCodeManager();
 
-        // Пины: plugins/Pins/playerdata.yml (или players.txt)
         File pinsFolder = new File(getDataFolder().getParentFile(), "Pins");
         pinsReader = new PinsReader(pinsFolder);
 
-        // Генератор паспорта
         passportGenerator = new PassportGenerator(new File(getDataFolder(), "images"));
 
         String token = getConfig().getString("bot-token", "");
@@ -71,6 +69,55 @@ public class HZMinePlugin extends JavaPlugin {
         } catch (Exception e) {
             getLogger().severe("!!! Ошибка запуска бота: " + e.getMessage());
             e.printStackTrace();
+        }
+    }
+
+    private void copyAllImages() {
+        boolean copiedFromJar = false;
+
+        try {
+            URL url = getClass().getProtectionDomain().getCodeSource().getLocation();
+            File source = new File(url.toURI());
+
+            if (source.isFile() && source.getName().endsWith(".jar")) {
+                try (JarFile jar = new JarFile(source)) {
+                    Enumeration<JarEntry> entries = jar.entries();
+                    while (entries.hasMoreElements()) {
+                        JarEntry entry = entries.nextElement();
+                        String name = entry.getName();
+                        if (entry.isDirectory()) continue;
+                        if (!name.startsWith("images/")) continue;
+
+                        File target = new File(getDataFolder(), name);
+                        if (!target.exists()) {
+                            saveResource(name, false);
+                        }
+                    }
+                    copiedFromJar = true;
+                }
+            }
+        } catch (Exception e) {
+            getLogger().warning("Не удалось перечислить ресурсы JAR: " + e.getMessage());
+        }
+
+        if (!copiedFromJar) {
+            String[] images = {
+                    "hello.png", "donate.png", "apply.png", "rules.png",
+                    "wiki.png", "sis.jpg", "passport.png",
+                    "welcome.png", "ghost.png", "eagle.png", "hzmine_plus.png",
+                    "pumpkin.png", "beta_tester.png", "nox_drift.png",
+                    "hoverboard.png", "broom.png", "angry.png", "letter.png",
+                    "personal.png", "admin.png"
+            };
+            for (String img : images) {
+                String path = "images/" + img;
+                if (getResource(path) != null) {
+                    File target = new File(getDataFolder(), path);
+                    if (!target.exists()) {
+                        saveResource(path, false);
+                    }
+                }
+            }
         }
     }
 
