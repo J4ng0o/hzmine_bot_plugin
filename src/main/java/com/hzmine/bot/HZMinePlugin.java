@@ -36,11 +36,16 @@ public class HZMinePlugin extends JavaPlugin {
         // Все картинки из images/
         copyAllImages();
 
-        // Шрифт CHAOS16
-        if (getResource("fonts/chaos16.ttf") != null) {
-            saveResource("fonts/chaos16.ttf", false);
-        } else {
-            getLogger().warning("В JAR нет fonts/chaos16.ttf — будет использован SansSerif.");
+        // Шрифт CHAOS16 (поддерживаем и .otf, и .ttf)
+        boolean fontCopied = false;
+        for (String font : new String[]{"fonts/chaos16.otf", "fonts/chaos16.ttf"}) {
+            if (getResource(font) != null) {
+                saveResource(font, false);
+                fontCopied = true;
+            }
+        }
+        if (!fontCopied) {
+        getLogger().warning("В JAR нет fonts/chaos16.otf или .ttf — будет использован SansSerif.");
         }
 
         // Менеджеры
