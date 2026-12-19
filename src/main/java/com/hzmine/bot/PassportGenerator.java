@@ -27,11 +27,11 @@ public class PassportGenerator {
     private static final int PIN_ICON_SIZE = 56;
     private static final int PIN_ICON_GAP = 14;
 
-    // Внутренние отступы
+    // Внутренние отступы для маленьких квадратов
     private static final int TG_PADDING = 4;
     private static final int PLUS_PADDING = 8;
 
-    // Отступ между подписью и значением (вместо пробела)
+    // Отступ между подписью и значением (вместо пробела в шрифте)
     private static final int LABEL_VALUE_GAP = 12;
 
     private static final Color TEXT_COLOR = new Color(43, 36, 28);
@@ -56,7 +56,7 @@ public class PassportGenerator {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 
-        // 1. Скин (фронтальный 2D-бюст)
+        // 1. Скин (фронтальный 2D-бюст) — вписываем целиком, без зума, с отступом от рамки
         try {
             BufferedImage skin = downloadSkinBust(uuid, nick);
             if (skin != null) {
@@ -68,14 +68,14 @@ public class PassportGenerator {
             System.out.println("!!! Не удалось загрузить скин для " + nick + ": " + e);
         }
 
-        // 2. Аватар Telegram
+        // 2. Аватар Telegram — почти на весь квадрат
         if (telegramAvatar != null) {
             drawImageCover(g, telegramAvatar,
                     TG_X + TG_PADDING, TG_Y + TG_PADDING,
                     TG_W - TG_PADDING * 2, TG_H - TG_PADDING * 2);
         }
 
-        // 3. Пин HZMINE+
+        // 3. Пин HZMINE+ — с небольшим отступом
         boolean hasPlus = pins != null && pins.unlocked != null && pins.unlocked.contains("hzmine_plus");
         if (hasPlus) {
             drawPin(g, "hzmine_plus",
@@ -83,7 +83,7 @@ public class PassportGenerator {
                     PLUS_W - PLUS_PADDING * 2, PLUS_H - PLUS_PADDING * 2);
         }
 
-        // 4. Строка 1: сначала ник, потом иконка пина
+        // 4. Строка 1: СНАЧАЛА НИК, ПОТОМ ПИН
         String currentPin = (pins == null || pins.current == null || pins.current.isBlank()
                 || pins.current.equals("—")) ? null : pins.current;
 
@@ -99,7 +99,7 @@ public class PassportGenerator {
             drawPin(g, currentPin, pinX, pinY, PIN_ICON_SIZE, PIN_ICON_SIZE);
         }
 
-        // 5. Строка 2: UUID — подпись и значение отдельно (без пробела в шрифте)
+        // 5. Строка 2: UUID — подпись и значение отдельно (без пробела в CHAOS16)
         String shortUuid = (uuid != null && uuid.length() >= 8) ? uuid.substring(0, 8) : String.valueOf(uuid);
         g.setFont(getChaosFont(Font.PLAIN, 32));
         FontMetrics fmUuid = g.getFontMetrics();
