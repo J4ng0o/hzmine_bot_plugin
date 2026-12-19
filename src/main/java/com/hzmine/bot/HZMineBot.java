@@ -17,6 +17,7 @@ import org.telegram.telegrambots.meta.api.objects.Message;
 import org.telegram.telegrambots.meta.api.objects.PhotoSize;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.User;
+import org.telegram.telegrambots.meta.api.objects.UserProfilePhotos;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
@@ -404,17 +405,18 @@ public class HZMineBot extends TelegramLongPollingBot {
 
     private BufferedImage fetchTelegramAvatar(long telegramId) {
         try {
-            GetUserProfilePhotos req = new GetUserProfilePhotos();
-            req.setUserId(telegramId);
-            req.setOffset(0);
-            req.setLimit(1);
+            GetUserProfilePhotos req = new GetUserProfilePhotos(telegramId, 0, 1);
 
-            GetUserProfilePhotos resp = execute(req);
-            if (resp == null || resp.getTotalCount() == 0 || resp.getPhotos().isEmpty()) {
-                return null;
-            }
+            UserProfilePhotos resp = execute(req);
+            if (resp == null) return null;
 
-            List<PhotoSize> sizes = resp.getPhotos().get(0);
+            Integer total = resp.getTotalCount();
+            if (total == null || total == 0) return null;
+
+            List<List<PhotoSize>> photos = resp.getPhotos();
+            if (photos == null || photos.isEmpty()) return null;
+
+            List<PhotoSize> sizes = photos.get(0);
             if (sizes == null || sizes.isEmpty()) return null;
 
             PhotoSize best = sizes.get(sizes.size() - 1);
