@@ -22,20 +22,32 @@ public class HZMinePlugin extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
 
-        // Распаковываем ресурсы
-        saveResource("wiki.json", false);
-        for (String img : new String[]{
+        // wiki.json
+        if (getResource("wiki.json") != null) {
+            saveResource("wiki.json", false);
+        } else {
+            getLogger().warning("В JAR нет ресурса wiki.json — пропускаю.");
+        }
+
+        // Картинки — безопасно, чтобы плагин не падал, если чего-то нет
+        String[] images = {
                 "hello.png", "donate.png", "apply.png", "rules.png",
-                "wiki.png", "sis.jpg", "passport.png"
-        }) {
-            saveResource("images/" + img, false);
+                "wiki.png", "sis.jpg", "passport.png", "hzmine_plus.png"
+        };
+        for (String img : images) {
+            String path = "images/" + img;
+            if (getResource(path) != null) {
+                saveResource(path, false);
+            } else {
+                getLogger().warning("В JAR нет ресурса " + path + " — пропускаю.");
+            }
         }
 
         // Менеджеры
         profileManager = new ProfileManager(getDataFolder());
         linkCodeManager = new LinkCodeManager();
 
-        // Пины лежат в plugins/Pins/playerdata.yml (или players.txt)
+        // Пины: plugins/Pins/playerdata.yml (или players.txt)
         File pinsFolder = new File(getDataFolder().getParentFile(), "Pins");
         pinsReader = new PinsReader(pinsFolder);
 
