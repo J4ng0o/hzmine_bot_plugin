@@ -41,7 +41,7 @@
     </dependencies>
 
     <build>
-        <!-- Явно указываем, что все файлы из src/main/resources должны попасть в JAR -->
+        <!-- Все файлы из src/main/resources (включая images/, fonts/, wiki.json) попадут в JAR -->
         <resources>
             <resource>
                 <directory>src/main/resources</directory>
@@ -63,7 +63,6 @@
                         <goals><goal>shade</goal></goals>
                         <configuration>
                             <createDependencyReducedPom>false</createDependencyReducedPom>
-                            <!-- Убедимся, что ресурсы не фильтруются и не исключаются -->
                             <filters>
                                 <filter>
                                     <artifact>*:*</artifact>
