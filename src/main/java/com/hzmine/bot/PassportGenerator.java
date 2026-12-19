@@ -20,9 +20,18 @@ public class PassportGenerator {
     private static final int TG_X = 38,   TG_Y = 585,   TG_W = 129,   TG_H = 129;
     private static final int PLUS_X = 213, PLUS_Y = 585, PLUS_W = 129, PLUS_H = 129;
 
-    private static final int LINE1_X = 405, LINE1_BASELINE_Y = 108;
-    private static final int LINE2_X = 405, LINE2_BASELINE_Y = 222;
-    private static final int LINE3_X = 405, LINE3_BASELINE_Y = 336;
+    // Текстовые строки: левая и правая границы области, а также базовая линия (Y)
+    private static final int TEXT_LEFT_X   = 405;
+    private static final int TEXT_RIGHT_X  = 985;
+
+    // Подняли текст немного выше линии
+    private static final int LINE1_BASELINE_Y = 96;
+    private static final int LINE2_BASELINE_Y = 210;
+    private static final int LINE3_BASELINE_Y = 324;
+
+    // Увеличенные размеры шрифта
+    private static final float NICK_FONT_SIZE = 46f;
+    private static final float INFO_FONT_SIZE = 38f;
 
     private static final int PIN_ICON_SIZE = 56;
     private static final int PIN_ICON_GAP = 14;
@@ -56,7 +65,7 @@ public class PassportGenerator {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 
-        // 1. Скин (фронтальный 2D-бюст) — вписываем целиком, без зума, с отступом от рамки
+        // 1. Скин (фронтальный 2D-бюст)
         try {
             BufferedImage skin = downloadSkinBust(uuid, nick);
             if (skin != null) {
@@ -68,14 +77,14 @@ public class PassportGenerator {
             System.out.println("!!! Не удалось загрузить скин для " + nick + ": " + e);
         }
 
-        // 2. Аватар Telegram — почти на весь квадрат
+        // 2. Аватар Telegram
         if (telegramAvatar != null) {
             drawImageCover(g, telegramAvatar,
                     TG_X + TG_PADDING, TG_Y + TG_PADDING,
                     TG_W - TG_PADDING * 2, TG_H - TG_PADDING * 2);
         }
 
-        // 3. Пин HZMINE+ — с небольшим отступом
+        // 3. Пин HZMINE+
         boolean hasPlus = pins != null && pins.unlocked != null && pins.unlocked.contains("hzmine_plus");
         if (hasPlus) {
             drawPin(g, "hzmine_plus",
@@ -83,36 +92,51 @@ public class PassportGenerator {
                     PLUS_W - PLUS_PADDING * 2, PLUS_H - PLUS_PADDING * 2);
         }
 
-        // 4. Строка 1: СНАЧАЛА НИК, ПОТОМ ПИН
+        // 4. Строка 1: НИК + ПИН, всё центрируется по области
         String currentPin = (pins == null || pins.current == null || pins.current.isBlank()
                 || pins.current.equals("—")) ? null : pins.current;
 
         g.setColor(TEXT_COLOR);
-        g.setFont(getChaosFont(Font.BOLD, 40));
-        g.drawString(nick, LINE1_X, LINE1_BASELINE_Y + 2);
+        g.setFont(getChaosFont(Font.BOLD, NICK_FONT_SIZE));
+        FontMetrics fmNick = g.getFontMetrics();
+        int nickWidth = fmNick.stringWidth(nick);
+        int pinBlockWidth = (currentPin != null) ? (PIN_ICON_GAP + PIN_ICON_SIZE) : 0;
+        int totalLineWidth = nickWidth + pinBlockWidth;
+
+        int areaWidth = TEXT_RIGHT_X - TEXT_LEFT_X;
+        int startX = TEXT_LEFT_X + (areaWidth - totalLineWidth) / 2;
+
+        g.drawString(nick, startX, LINE1_BASELINE_Y + 2);
 
         if (currentPin != null) {
-            FontMetrics fm = g.getFontMetrics();
-            int nickWidth = fm.stringWidth(nick);
-            int pinX = LINE1_X + nickWidth + PIN_ICON_GAP;
-            int pinY = LINE1_BASELINE_Y - PIN_ICON_SIZE + 8;
+            int pinX = startX + nickWidth + PIN_ICON_GAP;
+            int pinY = LINE1_BASELINE_Y - PIN_ICON_SIZE + 10;
             drawPin(g, currentPin, pinX, pinY, PIN_ICON_SIZE, PIN_ICON_SIZE);
         }
 
-        // 5. Строка 2: UUID — подпись и значение отдельно (без пробела в CHAOS16)
+        // 5. Строка 2: UUID — центрируем пару (подпись + значение)
         String shortUuid = (uuid != null && uuid.length() >= 8) ? uuid.substring(0, 8) : String.valueOf(uuid);
-        g.setFont(getChaosFont(Font.PLAIN, 32));
+        g.setFont(getChaosFont(Font.PLAIN, INFO_FONT_SIZE));
         FontMetrics fmUuid = g.getFontMetrics();
-        g.drawString("UUID:", LINE2_X, LINE2_BASELINE_Y);
-        int uuidValueX = LINE2_X + fmUuid.stringWidth("UUID:") + LABEL_VALUE_GAP;
-        g.drawString(shortUuid, uuidValueX, LINE2_BASELINE_Y);
+        int uuidLabelW = fmUuid.stringWidth("UUID:");
+        int uuidValueW = fmUuid.stringWidth(shortUuid);
+        int uuidTotalW = uuidLabelW + LABEL_VALUE_GAP + uuidValueW;
+        int uuidStartX = TEXT_LEFT_X + (areaWidth - uuidTotalW) / 2;
 
-        // 6. Строка 3: дата привязки — подпись и значение отдельно
-        g.setFont(getChaosFont(Font.PLAIN, 32));
+        g.drawString("UUID:", uuidStartX, LINE2_BASELINE_Y);
+        g.drawString(shortUuid, uuidStartX + uuidLabelW + LABEL_VALUE_GAP, LINE2_BASELINE_Y);
+
+        // 6. Строка 3: дата привязки — центрируем пару
+        String dateStr = formatDate(linkedAt);
+        g.setFont(getChaosFont(Font.PLAIN, INFO_FONT_SIZE));
         FontMetrics fmDate = g.getFontMetrics();
-        g.drawString("Привязан:", LINE3_X, LINE3_BASELINE_Y);
-        int dateValueX = LINE3_X + fmDate.stringWidth("Привязан:") + LABEL_VALUE_GAP;
-        g.drawString(formatDate(linkedAt), dateValueX, LINE3_BASELINE_Y);
+        int dateLabelW = fmDate.stringWidth("Привязан:");
+        int dateValueW = fmDate.stringWidth(dateStr);
+        int dateTotalW = dateLabelW + LABEL_VALUE_GAP + dateValueW;
+        int dateStartX = TEXT_LEFT_X + (areaWidth - dateTotalW) / 2;
+
+        g.drawString("Привязан:", dateStartX, LINE3_BASELINE_Y);
+        g.drawString(dateStr, dateStartX + dateLabelW + LABEL_VALUE_GAP, LINE3_BASELINE_Y);
 
         g.dispose();
 
