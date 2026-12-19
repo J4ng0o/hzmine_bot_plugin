@@ -14,33 +14,37 @@ import java.util.TimeZone;
 
 public class PassportGenerator {
 
-    // ==== Координаты под макет 1024x736 ====
+    // ==== Большой квадрат (скин) ====
     private static final int SKIN_X = 28,  SKIN_Y = 28,  SKIN_W = 319, SKIN_H = 389;
 
+    // ==== Маленькие квадраты (фон) ====
     private static final int TG_X = 38,   TG_Y = 585,   TG_W = 129,   TG_H = 129;
     private static final int PLUS_X = 213, PLUS_Y = 585, PLUS_W = 129, PLUS_H = 129;
 
-    // Текстовые строки: левая и правая границы области, а также базовая линия (Y)
+    // ==== Аватар Telegram ====
+    private static final int TG_SIZE = 109;
+    private static final int TG_OFFSET_X = 6;
+    private static final int TG_OFFSET_Y = -6;
+
+    // ==== HZMINE+ (как пин в нике, ровно по центру) ====
+    private static final int PLUS_SIZE = 56;
+    private static final int PLUS_OFFSET_X = 0;
+    private static final int PLUS_OFFSET_Y = 0;
+
+    // ==== Текстовые строки ====
     private static final int TEXT_LEFT_X   = 405;
     private static final int TEXT_RIGHT_X  = 985;
 
-    // Подняли текст немного выше линии
     private static final int LINE1_BASELINE_Y = 96;
     private static final int LINE2_BASELINE_Y = 210;
     private static final int LINE3_BASELINE_Y = 324;
 
-    // Увеличенные размеры шрифта
     private static final float NICK_FONT_SIZE = 46f;
     private static final float INFO_FONT_SIZE = 38f;
 
     private static final int PIN_ICON_SIZE = 56;
     private static final int PIN_ICON_GAP = 14;
 
-    // Внутренние отступы для маленьких квадратов
-    private static final int TG_PADDING = 4;
-    private static final int PLUS_PADDING = 8;
-
-    // Отступ между подписью и значением (вместо пробела в шрифте)
     private static final int LABEL_VALUE_GAP = 12;
 
     private static final Color TEXT_COLOR = new Color(43, 36, 28);
@@ -79,20 +83,20 @@ public class PassportGenerator {
 
         // 2. Аватар Telegram
         if (telegramAvatar != null) {
-            drawImageCover(g, telegramAvatar,
-                    TG_X + TG_PADDING, TG_Y + TG_PADDING,
-                    TG_W - TG_PADDING * 2, TG_H - TG_PADDING * 2);
+            int tgX = TG_X + (TG_W - TG_SIZE) / 2 + TG_OFFSET_X;
+            int tgY = TG_Y + (TG_H - TG_SIZE) / 2 + TG_OFFSET_Y;
+            drawImageCover(g, telegramAvatar, tgX, tgY, TG_SIZE, TG_SIZE);
         }
 
-        // 3. Пин HZMINE+
+        // 3. HZMINE+ — размер как пин в нике, ровно по центру
         boolean hasPlus = pins != null && pins.unlocked != null && pins.unlocked.contains("hzmine_plus");
         if (hasPlus) {
-            drawPin(g, "hzmine_plus",
-                    PLUS_X + PLUS_PADDING, PLUS_Y + PLUS_PADDING,
-                    PLUS_W - PLUS_PADDING * 2, PLUS_H - PLUS_PADDING * 2);
+            int plusX = PLUS_X + (PLUS_W - PLUS_SIZE) / 2 + PLUS_OFFSET_X;
+            int plusY = PLUS_Y + (PLUS_H - PLUS_SIZE) / 2 + PLUS_OFFSET_Y;
+            drawPin(g, "hzmine_plus", plusX, plusY, PLUS_SIZE, PLUS_SIZE);
         }
 
-        // 4. Строка 1: НИК + ПИН, всё центрируется по области
+        // 4. Строка 1: НИК + ПИН (по центру)
         String currentPin = (pins == null || pins.current == null || pins.current.isBlank()
                 || pins.current.equals("—")) ? null : pins.current;
 
@@ -114,7 +118,7 @@ public class PassportGenerator {
             drawPin(g, currentPin, pinX, pinY, PIN_ICON_SIZE, PIN_ICON_SIZE);
         }
 
-        // 5. Строка 2: UUID — центрируем пару (подпись + значение)
+        // 5. Строка 2: UUID (по центру)
         String shortUuid = (uuid != null && uuid.length() >= 8) ? uuid.substring(0, 8) : String.valueOf(uuid);
         g.setFont(getChaosFont(Font.PLAIN, INFO_FONT_SIZE));
         FontMetrics fmUuid = g.getFontMetrics();
@@ -126,7 +130,7 @@ public class PassportGenerator {
         g.drawString("UUID:", uuidStartX, LINE2_BASELINE_Y);
         g.drawString(shortUuid, uuidStartX + uuidLabelW + LABEL_VALUE_GAP, LINE2_BASELINE_Y);
 
-        // 6. Строка 3: дата привязки — центрируем пару
+        // 6. Строка 3: дата привязки (по центру)
         String dateStr = formatDate(linkedAt);
         g.setFont(getChaosFont(Font.PLAIN, INFO_FONT_SIZE));
         FontMetrics fmDate = g.getFontMetrics();
