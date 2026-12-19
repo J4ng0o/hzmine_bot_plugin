@@ -20,15 +20,16 @@ public class PassportGenerator {
     private static final int TG_X = 38,   TG_Y = 585,   TG_W = 129,   TG_H = 129;
     private static final int PLUS_X = 213, PLUS_Y = 585, PLUS_W = 129, PLUS_H = 129;
 
-    private static final int LINE1_X = 405, LINE1_BASELINE_Y = 102;
-    private static final int LINE2_X = 405, LINE2_BASELINE_Y = 217;
-    private static final int LINE3_X = 405, LINE3_BASELINE_Y = 327;
+    private static final int LINE1_X = 405, LINE1_BASELINE_Y = 108;
+    private static final int LINE2_X = 405, LINE2_BASELINE_Y = 222;
+    private static final int LINE3_X = 405, LINE3_BASELINE_Y = 336;
 
     private static final int PIN_ICON_SIZE = 56;
     private static final int PIN_ICON_GAP = 14;
 
-    // Внутренний отступ для аватарки и HZMINE+, чтобы не выпирали на рамку
-    private static final int SMALL_PADDING = 10;
+    // Внутренний отступ для аватарки и HZMINE+ (уменьшен, чтобы картинки были крупнее)
+    private static final int TG_PADDING = 4;
+    private static final int PLUS_PADDING = 8;
 
     private static final Color TEXT_COLOR = new Color(43, 36, 28);
     private static final Color PIN_BG_COLOR = new Color(138, 107, 72, 180);
@@ -64,19 +65,19 @@ public class PassportGenerator {
             System.out.println("!!! Не удалось загрузить скин для " + nick + ": " + e);
         }
 
-        // 2. Аватар Telegram — с внутренним отступом
+        // 2. Аватар Telegram — почти на весь квадрат
         if (telegramAvatar != null) {
             drawImageCover(g, telegramAvatar,
-                    TG_X + SMALL_PADDING, TG_Y + SMALL_PADDING,
-                    TG_W - SMALL_PADDING * 2, TG_H - SMALL_PADDING * 2);
+                    TG_X + TG_PADDING, TG_Y + TG_PADDING,
+                    TG_W - TG_PADDING * 2, TG_H - TG_PADDING * 2);
         }
 
-        // 3. Пин HZMINE+ — с внутренним отступом
+        // 3. Пин HZMINE+ — с небольшим отступом
         boolean hasPlus = pins != null && pins.unlocked != null && pins.unlocked.contains("hzmine_plus");
         if (hasPlus) {
             drawPin(g, "hzmine_plus",
-                    PLUS_X + SMALL_PADDING, PLUS_Y + SMALL_PADDING,
-                    PLUS_W - SMALL_PADDING * 2, PLUS_H - SMALL_PADDING * 2);
+                    PLUS_X + PLUS_PADDING, PLUS_Y + PLUS_PADDING,
+                    PLUS_W - PLUS_PADDING * 2, PLUS_H - PLUS_PADDING * 2);
         }
 
         // 4. Строка 1: сначала ник, потом иконка пина
@@ -84,7 +85,7 @@ public class PassportGenerator {
                 || pins.current.equals("—")) ? null : pins.current;
 
         g.setColor(TEXT_COLOR);
-        g.setFont(getChaosFont(Font.BOLD, 34));
+        g.setFont(getChaosFont(Font.BOLD, 40));
         g.drawString(nick, LINE1_X, LINE1_BASELINE_Y + 2);
 
         if (currentPin != null) {
@@ -95,13 +96,13 @@ public class PassportGenerator {
             drawPin(g, currentPin, pinX, pinY, PIN_ICON_SIZE, PIN_ICON_SIZE);
         }
 
-        // 5. Строка 2: первые 8 символов UUID — SansSerif для кириллицы
+        // 5. Строка 2: первые 8 символов UUID
         String shortUuid = (uuid != null && uuid.length() >= 8) ? uuid.substring(0, 8) : String.valueOf(uuid);
-        g.setFont(new Font("SansSerif", Font.PLAIN, 28));
+        g.setFont(getChaosFont(Font.PLAIN, 32));
         g.drawString("UUID: " + shortUuid, LINE2_X, LINE2_BASELINE_Y);
 
-        // 6. Строка 3: дата привязки — SansSerif
-        g.setFont(new Font("SansSerif", Font.PLAIN, 28));
+        // 6. Строка 3: дата привязки
+        g.setFont(getChaosFont(Font.PLAIN, 32));
         g.drawString("Привязан: " + formatDate(linkedAt), LINE3_X, LINE3_BASELINE_Y);
 
         g.dispose();
