@@ -21,15 +21,9 @@ public class PassportGenerator {
     private static final int TG_X = 38,   TG_Y = 585,   TG_W = 129,   TG_H = 129;
     private static final int PLUS_X = 213, PLUS_Y = 585, PLUS_W = 129, PLUS_H = 129;
 
-    // ==== Аватар Telegram ====
-    private static final int TG_SIZE = 109;
-    private static final int TG_OFFSET_X = 0;
-    private static final int TG_OFFSET_Y = 0;
-
-    // ==== HZMINE+ (1.5× от 56 = 84, ровно по центру) ====
-    private static final int PLUS_SIZE = 84;
-    private static final int PLUS_OFFSET_X = 0;
-    private static final int PLUS_OFFSET_Y = 0;
+    // ==== Внутренний отступ для маленьких квадратов ====
+    private static final int TG_PADDING = 14;
+    private static final int PLUS_PADDING = 14;
 
     // ==== Текстовые строки ====
     private static final int TEXT_LEFT_X   = 405;
@@ -81,19 +75,19 @@ public class PassportGenerator {
             System.out.println("!!! Не удалось загрузить скин для " + nick + ": " + e);
         }
 
-        // 2. Аватар Telegram
+        // 2. Аватар Telegram — ровно внутри квадрата
         if (telegramAvatar != null) {
-            int tgX = TG_X + (TG_W - TG_SIZE) / 2 + TG_OFFSET_X;
-            int tgY = TG_Y + (TG_H - TG_SIZE) / 2 + TG_OFFSET_Y;
-            drawImageCover(g, telegramAvatar, tgX, tgY, TG_SIZE, TG_SIZE);
+            drawImageCover(g, telegramAvatar,
+                    TG_X + TG_PADDING, TG_Y + TG_PADDING,
+                    TG_W - TG_PADDING * 2, TG_H - TG_PADDING * 2);
         }
 
-        // 3. HZMINE+ — 1.5× от пина, ровно по центру
+        // 3. HZMINE+ — ровно внутри квадрата
         boolean hasPlus = pins != null && pins.unlocked != null && pins.unlocked.contains("hzmine_plus");
         if (hasPlus) {
-            int plusX = PLUS_X + (PLUS_W - PLUS_SIZE) / 2 + PLUS_OFFSET_X;
-            int plusY = PLUS_Y + (PLUS_H - PLUS_SIZE) / 2 + PLUS_OFFSET_Y;
-            drawPin(g, "hzmine_plus", plusX, plusY, PLUS_SIZE, PLUS_SIZE);
+            drawPin(g, "hzmine_plus",
+                    PLUS_X + PLUS_PADDING, PLUS_Y + PLUS_PADDING,
+                    PLUS_W - PLUS_PADDING * 2, PLUS_H - PLUS_PADDING * 2);
         }
 
         // 4. Строка 1: НИК + ПИН (по центру)
