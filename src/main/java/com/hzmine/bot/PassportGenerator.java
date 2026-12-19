@@ -23,11 +23,11 @@ public class PassportGenerator {
 
     // ==== Аватар Telegram ====
     private static final int TG_SIZE = 109;
-    private static final int TG_OFFSET_X = 4;     // + вправо
-    private static final int TG_OFFSET_Y = -4;    // - вверх
+    private static final int TG_OFFSET_X = 0;
+    private static final int TG_OFFSET_Y = 0;
 
-    // ==== HZMINE+ (в 2 раза больше, ровно по центру) ====
-    private static final int PLUS_SIZE = 112;
+    // ==== HZMINE+ (1.5× от 56 = 84, ровно по центру) ====
+    private static final int PLUS_SIZE = 84;
     private static final int PLUS_OFFSET_X = 0;
     private static final int PLUS_OFFSET_Y = 0;
 
@@ -88,7 +88,7 @@ public class PassportGenerator {
             drawImageCover(g, telegramAvatar, tgX, tgY, TG_SIZE, TG_SIZE);
         }
 
-        // 3. HZMINE+ — в 2 раза больше, ровно по центру
+        // 3. HZMINE+ — 1.5× от пина, ровно по центру
         boolean hasPlus = pins != null && pins.unlocked != null && pins.unlocked.contains("hzmine_plus");
         if (hasPlus) {
             int plusX = PLUS_X + (PLUS_W - PLUS_SIZE) / 2 + PLUS_OFFSET_X;
