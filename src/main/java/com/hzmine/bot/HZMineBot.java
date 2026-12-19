@@ -34,6 +34,8 @@ public class HZMineBot extends TelegramLongPollingBot {
     private final File dataFolder;
     private final ProfileManager profileManager;
     private final LinkCodeManager linkCodeManager;
+    private final PinsReader pinsReader;
+    private final PassportGenerator passportGenerator;
 
     private final Map<Long, String> waitingForApplication = new ConcurrentHashMap<>();
     private final Map<Long, Integer> lastChannelMsg = new ConcurrentHashMap<>();
@@ -83,11 +85,11 @@ public class HZMineBot extends TelegramLongPollingBot {
     private static final String DONATE_TEXT = """
             Помимо нашей поддержки вы получаете:
 
-            • <b>Команды:</b> /sit, /lay, /spin, /crawl, /hat, /piss, /eas give - найди своё место в этом мире
+            ◦ <b>Команды:</b> /sit, /lay, /spin, /crawl, /hat, /piss, /eas give - найди своё место в этом мире
 
-            • <b>Пин HZMINE+</b> - метка, которая выделит тебя среди других
+            ◦ <b>Пин HZMINE+</b> - метка, которая выделит тебя среди других
 
-            • <b>Больше пинов за ивенты</b> - твой вклад в события заметят
+            ◦ <b>Больше пинов за ивенты</b> - твой вклад в события заметят
 
             Функционал будет пополняться со временем, но сохранять свою нейтральность и не давать преимущество.
 
@@ -95,13 +97,16 @@ public class HZMineBot extends TelegramLongPollingBot {
             """.stripIndent().stripTrailing();
 
     public HZMineBot(DefaultBotOptions options, String token, long adminId, File dataFolder,
-                     ProfileManager profileManager, LinkCodeManager linkCodeManager) {
+                     ProfileManager profileManager, LinkCodeManager linkCodeManager,
+                     PinsReader pinsReader, PassportGenerator passportGenerator) {
         super(options, token);
         this.botToken = token;
         this.adminId = adminId;
         this.dataFolder = dataFolder;
         this.profileManager = profileManager;
         this.linkCodeManager = linkCodeManager;
+        this.pinsReader = pinsReader;
+        this.passportGenerator = passportGenerator;
 
         System.out.println("DEBUG: BOT_TOKEN set=" + (botToken != null && !botToken.isBlank())
                 + ", ADMIN_ID=" + adminId + ", username=" + botUsername);
@@ -324,6 +329,31 @@ public class HZMineBot extends TelegramLongPollingBot {
             waitingForApplication.put(chatId, type.title);
             sendText(chatId, type.example, "HTML", backMarkup("back"));
             safeDelete(chatId, callMessage.getMessageId());
+            answerCallback(call.getId(), null);
+
+        } else if (data.equals("profile")) {
+            ProfileManager.Profile p = profileManager.getByTelegram(chatId);
+            if (p == null) {
+                sendText(chatId, "Сначала привяжи аккаунт: введи /link в игре и отправь код сюда.",
+                        null, backMarkup("back"));
+            } else {
+                try {
+                    PinsReader.PinData pins = pinsReader.read(p.uuid);
+                    File img = passportGenerator.generate(p.nick, p.uuid, pins);
+                    SendPhoto photo = new SendPhoto();
+                    photo.setChatId(String.valueOf(chatId));
+                    photo.setPhoto(new InputFile(img));
+                    photo.setCaption("🪪 Паспорт HZMINE\n\nНик: " + p.nick + "\nUUID: " + p.uuid);
+                    photo.setReplyMarkup(backMarkup("back"));
+                    execute(photo);
+                    img.delete();
+                } catch (Exception e) {
+                    System.out.println("!!! Ошибка генерации паспорта: " + e);
+                    sendText(chatId, "⚠️ Не удалось сгенерировать паспорт. Попробуй позже.",
+                            null, backMarkup("back"));
+                }
+                safeDelete(chatId, callMessage.getMessageId());
+            }
             answerCallback(call.getId(), null);
 
         } else if (data.equals("wiki")) {
@@ -573,6 +603,7 @@ public class HZMineBot extends TelegramLongPollingBot {
     private InlineKeyboardMarkup mainMenuMarkup() {
         InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        rows.add(Collections.singletonList(button("Профиль", "profile")));
         rows.add(Collections.singletonList(button("Создать обращение", "apply")));
         rows.add(Collections.singletonList(button("С чего начать?", "start_guide")));
         rows.add(Collections.singletonList(button("Вики", "wiki")));
