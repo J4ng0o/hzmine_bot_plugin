@@ -24,14 +24,18 @@ public class PassportGenerator {
     private static final int LINE2_X = 405, LINE2_BASELINE_Y = 217;
     private static final int LINE3_X = 405, LINE3_BASELINE_Y = 327;
 
-    private static final int PIN_ICON_SIZE = 64;
-    private static final int PIN_ICON_GAP = 18;
+    private static final int PIN_ICON_SIZE = 56;
+    private static final int PIN_ICON_GAP = 14;
+
+    // Внутренний отступ для аватарки и HZMINE+, чтобы не выпирали на рамку
+    private static final int SMALL_PADDING = 10;
 
     private static final Color TEXT_COLOR = new Color(43, 36, 28);
     private static final Color PIN_BG_COLOR = new Color(138, 107, 72, 180);
 
     private final File imagesFolder;
     private Font chaosFont;
+    private boolean fontInitialized = false;
 
     public PassportGenerator(File imagesFolder) {
         this.imagesFolder = imagesFolder;
@@ -48,11 +52,11 @@ public class PassportGenerator {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 
-        // 1. Скин (фронтальный 2D-бюст) с лёгким зумом
+        // 1. Скин (фронтальный 2D-бюст) — вписываем целиком, без зума, с отступом от рамки
         try {
             BufferedImage skin = downloadSkinBust(uuid, nick);
             if (skin != null) {
-                drawImageContain(g, skin, SKIN_X, SKIN_Y, SKIN_W, SKIN_H, true, 1.08);
+                drawImageContain(g, skin, SKIN_X + 4, SKIN_Y + 4, SKIN_W - 8, SKIN_H - 8, true, 1.0);
             } else {
                 System.out.println("!!! Скин для " + nick + " не найден ни в одном источнике.");
             }
@@ -60,40 +64,44 @@ public class PassportGenerator {
             System.out.println("!!! Не удалось загрузить скин для " + nick + ": " + e);
         }
 
-        // 2. Аватар Telegram
+        // 2. Аватар Telegram — с внутренним отступом
         if (telegramAvatar != null) {
-            drawImageCover(g, telegramAvatar, TG_X, TG_Y, TG_W, TG_H);
+            drawImageCover(g, telegramAvatar,
+                    TG_X + SMALL_PADDING, TG_Y + SMALL_PADDING,
+                    TG_W - SMALL_PADDING * 2, TG_H - SMALL_PADDING * 2);
         }
 
-        // 3. Пин HZMINE+ в правом маленьком квадрате (только если разблокирован)
+        // 3. Пин HZMINE+ — с внутренним отступом
         boolean hasPlus = pins != null && pins.unlocked != null && pins.unlocked.contains("hzmine_plus");
         if (hasPlus) {
-            drawPin(g, "hzmine_plus", PLUS_X, PLUS_Y, PLUS_W, PLUS_H);
+            drawPin(g, "hzmine_plus",
+                    PLUS_X + SMALL_PADDING, PLUS_Y + SMALL_PADDING,
+                    PLUS_W - SMALL_PADDING * 2, PLUS_H - SMALL_PADDING * 2);
         }
 
-        // 4. Строка 1: слева иконка текущего пина, правее ник
+        // 4. Строка 1: сначала ник, потом иконка пина
         String currentPin = (pins == null || pins.current == null || pins.current.isBlank()
                 || pins.current.equals("—")) ? null : pins.current;
 
-        int pinX = LINE1_X;
-        int pinY = LINE1_BASELINE_Y - PIN_ICON_SIZE + 8;
+        g.setColor(TEXT_COLOR);
+        g.setFont(getChaosFont(Font.BOLD, 34));
+        g.drawString(nick, LINE1_X, LINE1_BASELINE_Y + 2);
 
         if (currentPin != null) {
+            FontMetrics fm = g.getFontMetrics();
+            int nickWidth = fm.stringWidth(nick);
+            int pinX = LINE1_X + nickWidth + PIN_ICON_GAP;
+            int pinY = LINE1_BASELINE_Y - PIN_ICON_SIZE + 8;
             drawPin(g, currentPin, pinX, pinY, PIN_ICON_SIZE, PIN_ICON_SIZE);
         }
 
-        g.setColor(TEXT_COLOR);
-        g.setFont(getChaosFont(Font.BOLD, 34));
-        int nickX = LINE1_X + (currentPin != null ? PIN_ICON_SIZE + PIN_ICON_GAP : 0);
-        g.drawString(nick, nickX, LINE1_BASELINE_Y + 2);
-
-        // 5. Строка 2: первые 8 символов UUID
+        // 5. Строка 2: первые 8 символов UUID — SansSerif для кириллицы
         String shortUuid = (uuid != null && uuid.length() >= 8) ? uuid.substring(0, 8) : String.valueOf(uuid);
-        g.setFont(getChaosFont(Font.PLAIN, 28));
+        g.setFont(new Font("SansSerif", Font.PLAIN, 28));
         g.drawString("UUID: " + shortUuid, LINE2_X, LINE2_BASELINE_Y);
 
-        // 6. Строка 3: дата привязки
-        g.setFont(getChaosFont(Font.PLAIN, 28));
+        // 6. Строка 3: дата привязки — SansSerif
+        g.setFont(new Font("SansSerif", Font.PLAIN, 28));
         g.drawString("Привязан: " + formatDate(linkedAt), LINE3_X, LINE3_BASELINE_Y);
 
         g.dispose();
@@ -105,21 +113,36 @@ public class PassportGenerator {
 
     // ===== Шрифт =====
 
-    private Font getChaosFont(int style, float size) {
-        if (chaosFont == null) {
-            try {
-                File f = new File(imagesFolder.getParentFile(), "fonts/chaos16.ttf");
-                if (f.exists()) {
+    private void initFont() {
+        if (fontInitialized) return;
+        fontInitialized = true;
+
+        File dir = new File(imagesFolder.getParentFile(), "fonts");
+        File[] candidates = {
+                new File(dir, "chaos16.otf"),
+                new File(dir, "chaos16.ttf"),
+                new File(dir, "Chaos16.otf"),
+                new File(dir, "Chaos16.ttf")
+        };
+
+        for (File f : candidates) {
+            if (f.exists()) {
+                try {
                     chaosFont = Font.createFont(Font.TRUETYPE_FONT, f);
-                } else {
-                    chaosFont = new Font("SansSerif", Font.PLAIN, 12);
-                    System.out.println("!!! chaos16.ttf не найден, использую SansSerif.");
+                    System.out.println("DEBUG: Загружен шрифт " + f.getName());
+                    return;
+                } catch (Exception e) {
+                    System.out.println("!!! Не удалось загрузить " + f.getName() + ": " + e);
                 }
-            } catch (Exception e) {
-                System.out.println("!!! Не удалось загрузить chaos16.ttf: " + e);
-                chaosFont = new Font("SansSerif", Font.PLAIN, 12);
             }
         }
+
+        System.out.println("!!! chaos16 не найден в " + dir.getAbsolutePath() + ", использую SansSerif.");
+        chaosFont = new Font("SansSerif", Font.PLAIN, 12);
+    }
+
+    private Font getChaosFont(int style, float size) {
+        initFont();
         return chaosFont.deriveFont(style, size);
     }
 
@@ -165,10 +188,6 @@ public class PassportGenerator {
 
     // ===== Рисование =====
 
-    /**
-     * Вписывает изображение с сохранением пропорций и опциональным зумом.
-     * alignBottom = true → прижимает к нижней границе (как фото в паспорте).
-     */
     private void drawImageContain(Graphics2D g, BufferedImage img, int x, int y, int w, int h,
                                   boolean alignBottom, double zoom) {
         if (img == null) return;
