@@ -32,6 +32,8 @@ public class HZMineBot extends TelegramLongPollingBot {
     private final long adminId;
     private final String botUsername = "HZMineBot";
     private final File dataFolder;
+    private final ProfileManager profileManager;
+    private final LinkCodeManager linkCodeManager;
 
     private final Map<Long, String> waitingForApplication = new ConcurrentHashMap<>();
     private final Map<Long, Integer> lastChannelMsg = new ConcurrentHashMap<>();
@@ -92,11 +94,14 @@ public class HZMineBot extends TelegramLongPollingBot {
             Приобрести HZMINE+ можно <a href="https://hzmine.millida.trade">тут</a>
             """.stripIndent().stripTrailing();
 
-    public HZMineBot(DefaultBotOptions options, String token, long adminId, File dataFolder) {
+    public HZMineBot(DefaultBotOptions options, String token, long adminId, File dataFolder,
+                     ProfileManager profileManager, LinkCodeManager linkCodeManager) {
         super(options, token);
         this.botToken = token;
         this.adminId = adminId;
         this.dataFolder = dataFolder;
+        this.profileManager = profileManager;
+        this.linkCodeManager = linkCodeManager;
 
         System.out.println("DEBUG: BOT_TOKEN set=" + (botToken != null && !botToken.isBlank())
                 + ", ADMIN_ID=" + adminId + ", username=" + botUsername);
@@ -183,8 +188,8 @@ public class HZMineBot extends TelegramLongPollingBot {
         long chatId = message.getChatId();
         String text = message.getText();
 
-        if (text != null && text.startsWith("HZ-")) {
-            sendText(chatId, "Код принят. (Привязка отключена в этой версии)", null, null);
+        if (text != null && text.toUpperCase().startsWith("HZ-")) {
+            handleLinkCode(chatId, message.getFrom(), text.trim().toUpperCase());
             return;
         }
 
@@ -205,6 +210,17 @@ public class HZMineBot extends TelegramLongPollingBot {
                         null, null);
             }
         }
+    }
+
+    private void handleLinkCode(long chatId, User user, String code) {
+        LinkCodeManager.LinkCode lc = linkCodeManager.consume(code);
+        if (lc == null) {
+            sendText(chatId, "❌ Код недействителен или истёк. Введи /link в игре заново.", null, null);
+            return;
+        }
+        ProfileManager.Profile profile = profileManager.link(user.getId(), lc.uuid, lc.nick);
+        sendText(chatId, "✅ Аккаунт привязан!\n\nНик: " + profile.nick + "\nUUID: " + profile.uuid
+                + "\n\nЕсли захочешь перепривязать — снова введи /link в игре и отправь новый код.", null, null);
     }
 
     private void processApplication(Message message) {
