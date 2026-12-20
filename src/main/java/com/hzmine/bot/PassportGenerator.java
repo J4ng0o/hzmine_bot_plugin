@@ -22,12 +22,14 @@ public class PassportGenerator {
     private static final int TG_OUTER_X = 64,   TG_OUTER_Y = 580,  TG_OUTER_SIZE = 114;
     private static final int PLUS_OUTER_X = 242, PLUS_OUTER_Y = 580, PLUS_OUTER_SIZE = 114;
 
-    private static final int FRAME_THICKNESS = 14;
+    // Толщина рамки (уменьшена, чтобы картинки были крупнее)
+    private static final int FRAME_THICKNESS = 4;
 
+    // Сдвиги (0 = по центру)
     private static final int TG_SHIFT_X = 0;
-    private static final int TG_SHIFT_Y = -2;
-    private static final int PLUS_SHIFT_X = -2;
-    private static final int PLUS_SHIFT_Y = -2;
+    private static final int TG_SHIFT_Y = 0;
+    private static final int PLUS_SHIFT_X = 0;
+    private static final int PLUS_SHIFT_Y = 0;
 
     // ==== Текстовые строки ====
     private static final int TEXT_LEFT_X   = 400;
@@ -60,7 +62,6 @@ public class PassportGenerator {
         this.modelsFolder = new File(imagesFolder.getParentFile(), "models");
     }
 
-    /** Установить параметры камеры для рендера модели. */
     public void setCamera(double yaw, double pitch, double roll, double zoom, double offX, double offY) {
         objRenderer.setCamera(yaw, pitch, roll, zoom, offX, offY);
     }
@@ -76,23 +77,18 @@ public class PassportGenerator {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
 
-        // 1. PFP — рендер из модели (.obj) + скин игрока
+        // 1. PFP — рендер из модели
         try {
             BufferedImage pfp = renderPfpFromModel(uuid, nick);
-            if (pfp == null) {
-                // fallback: старый 2D-бюст из текстуры
-                pfp = downloadPfp(uuid, nick);
-            }
+            if (pfp == null) pfp = downloadPfp(uuid, nick);
 
             if (pfp != null) {
                 Shape old = g.getClip();
                 g.setClip(SKIN_X, SKIN_Y, SKIN_W, SKIN_H);
-
                 drawImageContainBottom(g, pfp, SKIN_X, SKIN_Y, SKIN_W, SKIN_H, SKIN_OFFSET_Y);
-
                 g.setClip(old);
             } else {
-                System.out.println("!!! PFP для " + nick + " не найден ни в одном источнике.");
+                System.out.println("!!! PFP для " + nick + " не найден.");
             }
         } catch (Exception e) {
             System.out.println("!!! Не удалось получить PFP для " + nick + ": " + e);
@@ -114,12 +110,11 @@ public class PassportGenerator {
                     TG_SHIFT_X, TG_SHIFT_Y);
         }
 
-        // 3. Галочка HZMINE+
+        // 3. Галочка HZMINE+ (вписывание целиком, без обрезки)
         boolean hasPlus = pins != null && pins.unlocked != null && pins.unlocked.contains("hzmine_plus");
         if (hasPlus) {
-            drawPinClipped(g, "check",
-                    plusInnerX, plusInnerY, plusInnerSize, plusInnerSize,
-                    PLUS_SHIFT_X, PLUS_SHIFT_Y);
+            drawPinContain(g, "check",
+                    plusInnerX, plusInnerY, plusInnerSize, plusInnerSize);
         }
 
         // 4. Строка 1: НИК + ПИН
@@ -179,9 +174,7 @@ public class PassportGenerator {
 
     private BufferedImage renderPfpFromModel(String uuid, String nick) {
         File obj = new File(modelsFolder, "passport.obj");
-        if (!obj.exists()) {
-            obj = new File(modelsFolder, "cube.obj");
-        }
+        if (!obj.exists()) obj = new File(modelsFolder, "cube.obj");
         if (!obj.exists()) return null;
 
         try {
@@ -233,7 +226,7 @@ public class PassportGenerator {
         return chaosFont.deriveFont(style, size);
     }
 
-    // ===== Fallback PFP (2D-бюст) =====
+    // ===== Fallback PFP =====
 
     private BufferedImage downloadPfp(String uuid, String nick) {
         BufferedImage skin = readImage("https://mc-heads.net/skin/" + nick);
@@ -361,8 +354,7 @@ public class PassportGenerator {
         g.setClip(old);
     }
 
-    private void drawPinClipped(Graphics2D g, String pinName,
-                                int x, int y, int w, int h, int dx, int dy) {
+    private void drawPinContain(Graphics2D g, String pinName, int x, int y, int w, int h) {
         if (pinName == null || pinName.isBlank()) return;
 
         File f = new File(imagesFolder, pinName + ".png");
@@ -374,7 +366,7 @@ public class PassportGenerator {
             try {
                 BufferedImage img = ImageIO.read(f);
                 img = trimTransparent(img);
-                drawImageCoverClipped(g, img, x, y, w, h, dx, dy);
+                drawImageContainBottom(g, img, x, y, w, h, 0);
                 return;
             } catch (Exception e) {
                 System.out.println("!!! Не удалось прочитать пин " + f.getName() + ": " + e);
