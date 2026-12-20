@@ -2,6 +2,7 @@ package com.hzmine.bot;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import org.bukkit.Bukkit;
 import org.telegram.telegrambots.bots.DefaultBotOptions;
 import org.telegram.telegrambots.bots.TelegramLongPollingBot;
 import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
@@ -353,16 +354,81 @@ public class HZMineBot extends TelegramLongPollingBot {
                     photo.setChatId(String.valueOf(chatId));
                     photo.setPhoto(new InputFile(img));
                     photo.setCaption("🪪 Паспорт HZMINE\n\nНик: " + p.nick);
-                    photo.setReplyMarkup(backMarkup("back"));
+
+                    InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
+                    List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+                    rows.add(Collections.singletonList(button("Сменить пин", "pin_menu")));
+                    rows.add(Collections.singletonList(button("Назад", "back")));
+                    markup.setKeyboard(rows);
+                    photo.setReplyMarkup(markup);
+
                     execute(photo);
                     img.delete();
                 } catch (Exception e) {
                     System.out.println("!!! Ошибка генерации паспорта: " + e);
+                    e.printStackTrace();
                     sendText(chatId, "⚠️ Не удалось сгенерировать паспорт. Попробуй позже.",
                             null, backMarkup("back"));
                 }
                 safeDelete(chatId, callMessage.getMessageId());
             }
+            answerCallback(call.getId(), null);
+
+        } else if (data.equals("pin_menu")) {
+            ProfileManager.Profile p = profileManager.getByTelegram(chatId);
+            if (p == null) {
+                sendText(chatId, "Сначала привяжи аккаунт: введи /link в игре и отправь код сюда.",
+                        null, backMarkup("back"));
+                answerCallback(call.getId(), null);
+                return;
+            }
+
+            PinsReader.PinData pins = pinsReader.read(p.uuid);
+            if (pins.unlocked == null || pins.unlocked.isEmpty()) {
+                sendText(chatId, "У тебя нет доступных пинов.", null, backMarkup("profile"));
+                answerCallback(call.getId(), null);
+                return;
+            }
+
+            InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
+            List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+            for (String pin : pins.unlocked) {
+                String label = pin.equals(pins.current) ? "✅ " + pin : pin;
+                rows.add(Collections.singletonList(button(label, "pin_set_" + pin)));
+            }
+            rows.add(Collections.singletonList(button("Назад", "profile")));
+            markup.setKeyboard(rows);
+
+            sendText(chatId, "Выбери пин:", null, markup);
+            safeDelete(chatId, callMessage.getMessageId());
+            answerCallback(call.getId(), null);
+
+        } else if (data.startsWith("pin_set_")) {
+            String pin = data.substring("pin_set_".length());
+
+            ProfileManager.Profile p = profileManager.getByTelegram(chatId);
+            if (p == null) {
+                sendText(chatId, "Сначала привяжи аккаунт.", null, backMarkup("back"));
+                answerCallback(call.getId(), null);
+                return;
+            }
+
+            PinsReader.PinData pins = pinsReader.read(p.uuid);
+            if (pins.unlocked == null || !pins.unlocked.contains(pin)) {
+                sendText(chatId, "Этот пин тебе недоступен.", null, backMarkup("profile"));
+                answerCallback(call.getId(), null);
+                return;
+            }
+
+            final String nick = p.nick;
+            final String pinName = pin;
+            Bukkit.getScheduler().runTask(
+                    Bukkit.getPluginManager().getPlugin("HZMineBot"),
+                    () -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "pins set " + pinName + " " + nick)
+            );
+
+            sendText(chatId, "✅ Пин изменён на: " + pin, null, backMarkup("profile"));
+            safeDelete(chatId, callMessage.getMessageId());
             answerCallback(call.getId(), null);
 
         } else if (data.equals("wiki")) {
