@@ -16,17 +16,14 @@ public class PassportGenerator {
 
     // ==== Большой квадрат (PFP) ====
     private static final int SKIN_X = 44,  SKIN_Y = 42,  SKIN_W = 326, SKIN_H = 376;
-    // + вниз (чтобы точно не было зазора снизу, лишнее срежется clip'ом)
     private static final int SKIN_OFFSET_Y = 4;
 
     // ==== Маленькие квадраты (ВНЕШНИЕ границы рамок) ====
     private static final int TG_OUTER_X = 64,   TG_OUTER_Y = 580,  TG_OUTER_SIZE = 114;
     private static final int PLUS_OUTER_X = 242, PLUS_OUTER_Y = 580, PLUS_OUTER_SIZE = 114;
 
-    // Толщина коричневой рамки на фоне
     private static final int FRAME_THICKNESS = 14;
 
-    // Микро-сдвиги внутри маленьких квадратов
     private static final int TG_SHIFT_X = 0;
     private static final int TG_SHIFT_Y = -2;
     private static final int PLUS_SHIFT_X = -2;
@@ -52,11 +49,20 @@ public class PassportGenerator {
     private static final Color PIN_BG_COLOR = new Color(138, 107, 72, 180);
 
     private final File imagesFolder;
+    private final File modelsFolder;
+    private final ObjRenderer objRenderer = new ObjRenderer();
+
     private Font chaosFont;
     private boolean fontInitialized = false;
 
     public PassportGenerator(File imagesFolder) {
         this.imagesFolder = imagesFolder;
+        this.modelsFolder = new File(imagesFolder.getParentFile(), "models");
+    }
+
+    /** Установить параметры камеры для рендера модели. */
+    public void setCamera(double yaw, double pitch, double roll, double zoom, double offX, double offY) {
+        objRenderer.setCamera(yaw, pitch, roll, zoom, offX, offY);
     }
 
     public File generate(String nick, String uuid, PinsReader.PinData pins,
@@ -70,9 +76,14 @@ public class PassportGenerator {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
 
-        // 1. PFP — строго внутри большой рамки, прижат к низу без зазора
+        // 1. PFP — рендер из модели (.obj) + скин игрока
         try {
-            BufferedImage pfp = downloadPfp(uuid, nick);
+            BufferedImage pfp = renderPfpFromModel(uuid, nick);
+            if (pfp == null) {
+                // fallback: старый 2D-бюст из текстуры
+                pfp = downloadPfp(uuid, nick);
+            }
+
             if (pfp != null) {
                 Shape old = g.getClip();
                 g.setClip(SKIN_X, SKIN_Y, SKIN_W, SKIN_H);
@@ -84,7 +95,7 @@ public class PassportGenerator {
                 System.out.println("!!! PFP для " + nick + " не найден ни в одном источнике.");
             }
         } catch (Exception e) {
-            System.out.println("!!! Не удалось загрузить PFP для " + nick + ": " + e);
+            System.out.println("!!! Не удалось получить PFP для " + nick + ": " + e);
         }
 
         // Внутренние области маленьких квадратов
@@ -164,6 +175,29 @@ public class PassportGenerator {
         return out;
     }
 
+    // ===== Рендер PFP из .obj =====
+
+    private BufferedImage renderPfpFromModel(String uuid, String nick) {
+        File obj = new File(modelsFolder, "passport.obj");
+        if (!obj.exists()) {
+            obj = new File(modelsFolder, "cube.obj");
+        }
+        if (!obj.exists()) return null;
+
+        try {
+            BufferedImage skin = readImage("https://mc-heads.net/skin/" + nick);
+            if (skin == null && uuid != null && !uuid.isBlank()) {
+                skin = readImage("https://crafatar.com/skins/" + uuid);
+            }
+            if (skin == null) return null;
+
+            return objRenderer.render(obj, skin, SKIN_W, SKIN_H);
+        } catch (Exception e) {
+            System.out.println("!!! Ошибка рендера модели: " + e);
+            return null;
+        }
+    }
+
     // ===== Шрифт =====
 
     private void initFont() {
@@ -199,7 +233,7 @@ public class PassportGenerator {
         return chaosFont.deriveFont(style, size);
     }
 
-    // ===== Загрузка PFP =====
+    // ===== Fallback PFP (2D-бюст) =====
 
     private BufferedImage downloadPfp(String uuid, String nick) {
         BufferedImage skin = readImage("https://mc-heads.net/skin/" + nick);
@@ -218,53 +252,28 @@ public class PassportGenerator {
         return null;
     }
 
-    /**
-     * Собирает фронтальный бюст 16x20 из стандартной текстуры скина:
-     * голова 8x8, торс 8x12, руки 4x12, плюс overlay-слой (если 64x64).
-     */
     private BufferedImage buildFrontBust(BufferedImage skin) {
         int sh = skin.getHeight();
         int scale = 4;
 
-        // 16x20 → 64x80
         BufferedImage bust = new BufferedImage(16 * scale, 20 * scale, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = bust.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                 RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
 
-        // --- Базовый слой ---
-        // Голова (8,8) 8x8 → (4,0)
         g.drawImage(skin, 4 * scale, 0, 12 * scale, 8 * scale, 8, 8, 16, 16, null);
-
-        // Торс (20,20) 8x12 → (4,8)
         g.drawImage(skin, 4 * scale, 8 * scale, 12 * scale, 20 * scale, 20, 20, 28, 32, null);
-
-        // Правая рука (44,20) 4x12 → (0,8)
         g.drawImage(skin, 0, 8 * scale, 4 * scale, 20 * scale, 44, 20, 48, 32, null);
 
-        // Левая рука
         if (sh >= 64) {
-            // (36,52) 4x12 → (12,8)
             g.drawImage(skin, 12 * scale, 8 * scale, 16 * scale, 20 * scale, 36, 52, 40, 64, null);
+            g.drawImage(skin, 4 * scale, 0, 12 * scale, 8 * scale, 40, 8, 48, 16, null);
+            g.drawImage(skin, 4 * scale, 8 * scale, 12 * scale, 20 * scale, 20, 36, 28, 48, null);
+            g.drawImage(skin, 0, 8 * scale, 4 * scale, 20 * scale, 44, 36, 48, 48, null);
+            g.drawImage(skin, 12 * scale, 8 * scale, 16 * scale, 20 * scale, 52, 52, 56, 64, null);
         } else {
-            // Зеркалим правую руку
             BufferedImage rightArm = skin.getSubimage(44, 20, 4, 12);
             g.drawImage(rightArm, 12 * scale, 8 * scale, 16 * scale, 20 * scale, 4, 0, 0, 12, null);
-        }
-
-        // --- Overlay-слой (шапка/куртка), если 64x64 ---
-        if (sh >= 64) {
-            // Голова overlay (40,8) 8x8
-            g.drawImage(skin, 4 * scale, 0, 12 * scale, 8 * scale, 40, 8, 48, 16, null);
-
-            // Торс overlay (20,36) 8x12
-            g.drawImage(skin, 4 * scale, 8 * scale, 12 * scale, 20 * scale, 20, 36, 28, 48, null);
-
-            // Правая рука overlay (44,36) 4x12
-            g.drawImage(skin, 0, 8 * scale, 4 * scale, 20 * scale, 44, 36, 48, 48, null);
-
-            // Левая рука overlay (52,52) 4x12
-            g.drawImage(skin, 12 * scale, 8 * scale, 16 * scale, 20 * scale, 52, 52, 56, 64, null);
         }
 
         g.dispose();
@@ -297,9 +306,6 @@ public class PassportGenerator {
 
     // ===== Рисование =====
 
-    /**
-     * Вписывает картинку по пропорциям и прижимает к нижней границе (без зазора снизу).
-     */
     private void drawImageContainBottom(Graphics2D g, BufferedImage img,
                                         int x, int y, int w, int h, int dy) {
         if (img == null) return;
@@ -317,7 +323,7 @@ public class PassportGenerator {
         }
 
         int drawX = x + (w - drawW) / 2;
-        int drawY = y + h - drawH + dy; // низ + сдвиг
+        int drawY = y + h - drawH + dy;
 
         g.drawImage(img, drawX, drawY, drawW, drawH, null);
     }
