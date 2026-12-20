@@ -1,2 +1,11 @@
 bot-token: "7412378342:AAHRXPec0CnkgdaAepRCUsmGOloBYsRZ51k"
 admin-id: 5393418168
+
+passport:
+  render:
+    yaw: -25
+    pitch: 10
+    roll: 5
+    zoom: 1.15
+    offset-x: 0
+    offset-y: 0
