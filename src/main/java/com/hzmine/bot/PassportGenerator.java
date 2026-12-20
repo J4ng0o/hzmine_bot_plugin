@@ -21,8 +21,8 @@ public class PassportGenerator {
     private static final int TG_X = 64,   TG_Y = 580,   TG_W = 114,   TG_H = 114;
     private static final int PLUS_X = 242, PLUS_Y = 580, PLUS_W = 114, PLUS_H = 114;
 
-    private static final int TG_PADDING = 4;
-    private static final int PLUS_PADDING = 4;
+    // Внутренний отступ для маленьких квадратов (чтобы картинки не упирались в рамку)
+    private static final int SMALL_PADDING = 8;
 
     // ==== Текстовые строки ====
     private static final int TEXT_LEFT_X   = 400;
@@ -60,13 +60,17 @@ public class PassportGenerator {
         Graphics2D g = bg.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
 
-        // 1. PFP — фронтальный 2D-бюст, собранный из текстуры скина
+        // 1. PFP — фронтальный 2D-бюст, собранный из текстуры скина (чёткий)
         try {
             BufferedImage pfp = downloadPfp(uuid, nick);
             if (pfp != null) {
-                drawImageContain(g, pfp, SKIN_X, SKIN_Y, SKIN_W, SKIN_H, false, 1.0);
+                // Вписываем PFP в квадрат, центрируем
+                int size = Math.min(SKIN_W, SKIN_H);
+                int x = SKIN_X + (SKIN_W - size) / 2;
+                int y = SKIN_Y + (SKIN_H - size) / 2;
+                drawImageContain(g, pfp, x, y, size, size, false, 1.0);
             } else {
                 System.out.println("!!! PFP для " + nick + " не найден ни в одном источнике.");
             }
@@ -74,18 +78,20 @@ public class PassportGenerator {
             System.out.println("!!! Не удалось загрузить PFP для " + nick + ": " + e);
         }
 
-        // 2. Аватар Telegram
+        // 2. Аватар Telegram — вписываем ЦЕЛИКОМ (contain), центрируем
         if (telegramAvatar != null) {
-            drawImageCover(g, telegramAvatar,
-                    TG_X + TG_PADDING, TG_Y + TG_PADDING,
-                    TG_W - TG_PADDING * 2, TG_H - TG_PADDING * 2);
+            drawImageContain(g, telegramAvatar,
+                    TG_X + SMALL_PADDING, TG_Y + SMALL_PADDING,
+                    TG_W - SMALL_PADDING * 2, TG_H - SMALL_PADDING * 2,
+                    false, 1.0);
         }
 
-        // 3. Галочка HZMINE+ (check.png, fallback hzmine_plus.png)
+        // 3. Галочка HZMINE+ — вписываем ЦЕЛИКОМ (contain), центрируем
         boolean hasPlus = pins != null && pins.unlocked != null && pins.unlocked.contains("hzmine_plus");
         if (hasPlus) {
-            drawPin(g, "check", PLUS_X + PLUS_PADDING, PLUS_Y + PLUS_PADDING,
-                    PLUS_W - PLUS_PADDING * 2, PLUS_H - PLUS_PADDING * 2);
+            drawPinContain(g, "check",
+                    PLUS_X + SMALL_PADDING, PLUS_Y + SMALL_PADDING,
+                    PLUS_W - SMALL_PADDING * 2, PLUS_H - SMALL_PADDING * 2);
         }
 
         // 4. Строка 1: НИК + ПИН
@@ -107,7 +113,7 @@ public class PassportGenerator {
         if (currentPin != null) {
             int pinX = startX + nickWidth + PIN_ICON_GAP;
             int pinY = LINE1_BASELINE_Y - PIN_ICON_SIZE + 10;
-            drawPin(g, currentPin, pinX, pinY, PIN_ICON_SIZE, PIN_ICON_SIZE);
+            drawPinContain(g, currentPin, pinX, pinY, PIN_ICON_SIZE, PIN_ICON_SIZE);
         }
 
         // 5. Строка 2: UUID
@@ -179,7 +185,6 @@ public class PassportGenerator {
     // ===== Загрузка PFP (сборка фронтального бюста из текстуры) =====
 
     private BufferedImage downloadPfp(String uuid, String nick) {
-        // 1. Пробуем собрать бюст из текстуры скина
         BufferedImage skin = readImage("https://mc-heads.net/skin/" + nick);
         if (skin == null && uuid != null && !uuid.isBlank()) {
             skin = readImage("https://crafatar.com/skins/" + uuid);
@@ -188,7 +193,6 @@ public class PassportGenerator {
             return buildFrontBust(skin);
         }
 
-        // 2. Fallback: только голова
         BufferedImage avatar = readImage("https://mc-heads.net/avatar/" + nick + "/256");
         if (avatar != null) return avatar;
 
@@ -200,32 +204,40 @@ public class PassportGenerator {
     }
 
     /**
-     * Собирает фронтальный 2D-бюст 16x16 из текстуры скина:
-     * голова, торс и руки (верхняя часть), прозрачный фон.
+     * Собирает фронтальный 2D-бюст из текстуры скина в увеличенном разрешении,
+     * чтобы при растяжении пиксели оставались чёткими.
      */
     private BufferedImage buildFrontBust(BufferedImage skin) {
         int sh = skin.getHeight();
 
-        BufferedImage bust = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        // Исходный бюст 16x16, но рисуем сразу в 64x64 (x4) для чёткости
+        int scale = 4;
+        BufferedImage bust = new BufferedImage(16 * scale, 16 * scale, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = bust.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                 RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
 
-        // Голова: (8,8) 8x8 → в (4,0)
-        g.drawImage(skin, 4, 0, 12, 8, 8, 8, 16, 16, null);
+        // Голова: (8,8) 8x8 → в (4,0), масштаб x4
+        g.drawImage(skin, 4 * scale, 0, 12 * scale, 8 * scale,
+                8, 8, 16, 16, null);
 
-        // Торс: (20,20) 8x8 → в (4,8)
-        g.drawImage(skin, 4, 8, 12, 16, 20, 20, 28, 28, null);
+        // Торс: (20,20) 8x8 → в (4,8), масштаб x4
+        g.drawImage(skin, 4 * scale, 8 * scale, 12 * scale, 16 * scale,
+                20, 20, 28, 28, null);
 
-        // Правая рука: (44,20) 4x8 → в (0,8)
-        g.drawImage(skin, 0, 8, 4, 16, 44, 20, 48, 28, null);
+        // Правая рука: (44,20) 4x8 → в (0,8), масштаб x4
+        g.drawImage(skin, 0, 8 * scale, 4 * scale, 16 * scale,
+                44, 20, 48, 28, null);
 
-        // Левая рука: в 64x64 — (36,52), в 64x32 — зеркалим правую
+        // Левая рука
         if (sh >= 64) {
-            g.drawImage(skin, 12, 8, 16, 16, 36, 52, 40, 60, null);
+            g.drawImage(skin, 12 * scale, 8 * scale, 16 * scale, 16 * scale,
+                    36, 52, 40, 60, null);
         } else {
+            // Зеркалим правую руку
             BufferedImage rightArm = skin.getSubimage(44, 20, 4, 8);
-            g.drawImage(rightArm, 12, 8, 16, 16, 4, 0, 0, 8, null);
+            g.drawImage(rightArm, 12 * scale, 8 * scale, 16 * scale, 16 * scale,
+                    4, 0, 0, 8, null);
         }
 
         g.dispose();
@@ -258,6 +270,10 @@ public class PassportGenerator {
 
     // ===== Рисование =====
 
+    /**
+     * Вписывает изображение в прямоугольник с сохранением пропорций (contain),
+     * центрирует. Если alignBottom = true — прижимает к низу.
+     */
     private void drawImageContain(Graphics2D g, BufferedImage img, int x, int y, int w, int h,
                                   boolean alignBottom, double zoom) {
         if (img == null) return;
@@ -286,7 +302,10 @@ public class PassportGenerator {
         g.setClip(oldClip);
     }
 
-    private void drawPin(Graphics2D g, String pinName, int x, int y, int w, int h) {
+    /**
+     * Рисует пин с вписыванием целиком (contain), без обрезки.
+     */
+    private void drawPinContain(Graphics2D g, String pinName, int x, int y, int w, int h) {
         if (pinName == null || pinName.isBlank()) return;
 
         File f = new File(imagesFolder, pinName + ".png");
@@ -297,7 +316,7 @@ public class PassportGenerator {
         if (f.exists()) {
             try {
                 BufferedImage img = ImageIO.read(f);
-                drawImageCover(g, img, x, y, w, h);
+                drawImageContain(g, img, x, y, w, h, false, 1.0);
                 return;
             } catch (Exception e) {
                 System.out.println("!!! Не удалось прочитать пин " + f.getName() + ": " + e);
@@ -320,30 +339,6 @@ public class PassportGenerator {
         int tx = x + (w - fm.stringWidth(label)) / 2;
         int ty = y + (h - fm.getHeight()) / 2 + fm.getAscent();
         g.drawString(label, tx, ty);
-    }
-
-    private void drawImageCover(Graphics2D g, BufferedImage img, int x, int y, int w, int h) {
-        if (img == null) return;
-        Shape oldClip = g.getClip();
-        g.setClip(x, y, w, h);
-
-        double imgRatio = (double) img.getWidth() / img.getHeight();
-        double boxRatio = (double) w / h;
-
-        int drawW, drawH, drawX, drawY;
-        if (imgRatio > boxRatio) {
-            drawH = h;
-            drawW = (int) (h * imgRatio);
-            drawX = x - (drawW - w) / 2;
-            drawY = y;
-        } else {
-            drawW = w;
-            drawH = (int) (w / imgRatio);
-            drawX = x;
-            drawY = y - (drawH - h) / 2;
-        }
-        g.drawImage(img, drawX, drawY, drawW, drawH, null);
-        g.setClip(oldClip);
     }
 
     private String formatDate(long millis) {
