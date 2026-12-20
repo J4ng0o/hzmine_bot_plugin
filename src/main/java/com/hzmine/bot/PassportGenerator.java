@@ -14,29 +14,29 @@ import java.util.TimeZone;
 
 public class PassportGenerator {
 
-    // ==== Большой квадрат (скин) ====
-    private static final int SKIN_X = 28,  SKIN_Y = 28,  SKIN_W = 319, SKIN_H = 389;
+    // ==== Большой квадрат (скин) — внутренняя область рамки ====
+    private static final int SKIN_X = 44,  SKIN_Y = 42,  SKIN_W = 326, SKIN_H = 376;
 
-    // ==== Маленькие квадраты (фон) ====
-    private static final int TG_X = 38,   TG_Y = 585,   TG_W = 129,   TG_H = 129;
-    private static final int PLUS_X = 213, PLUS_Y = 585, PLUS_W = 129, PLUS_H = 129;
+    // ==== Маленькие квадраты (внутренние области рамок) ====
+    private static final int TG_X = 64,   TG_Y = 580,   TG_W = 114,   TG_H = 114;
+    private static final int PLUS_X = 242, PLUS_Y = 580, PLUS_W = 114, PLUS_H = 114;
 
-    // ==== Внутренний отступ для маленьких квадратов ====
-    private static final int TG_PADDING = 14;
-    private static final int PLUS_PADDING = 14;
+    // ==== Внутренний отступ для картинок в маленьких квадратах ====
+    private static final int TG_PADDING = 4;
+    private static final int PLUS_PADDING = 4;
 
     // ==== Текстовые строки ====
-    private static final int TEXT_LEFT_X   = 405;
-    private static final int TEXT_RIGHT_X  = 985;
+    private static final int TEXT_LEFT_X   = 400;
+    private static final int TEXT_RIGHT_X  = 975;
 
-    private static final int LINE1_BASELINE_Y = 96;
-    private static final int LINE2_BASELINE_Y = 210;
-    private static final int LINE3_BASELINE_Y = 324;
+    private static final int LINE1_BASELINE_Y = 98;
+    private static final int LINE2_BASELINE_Y = 213;
+    private static final int LINE3_BASELINE_Y = 328;
 
-    private static final float NICK_FONT_SIZE = 46f;
-    private static final float INFO_FONT_SIZE = 38f;
+    private static final float NICK_FONT_SIZE = 44f;
+    private static final float INFO_FONT_SIZE = 36f;
 
-    private static final int PIN_ICON_SIZE = 56;
+    private static final int PIN_ICON_SIZE = 54;
     private static final int PIN_ICON_GAP = 14;
 
     private static final int LABEL_VALUE_GAP = 12;
@@ -63,11 +63,11 @@ public class PassportGenerator {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 
-        // 1. Скин (фронтальный 2D-бюст)
+        // 1. Скин (фронтальный 2D-бюст) — в большом квадрате
         try {
             BufferedImage skin = downloadSkinBust(uuid, nick);
             if (skin != null) {
-                drawImageContain(g, skin, SKIN_X + 4, SKIN_Y + 4, SKIN_W - 8, SKIN_H - 8, true, 1.0);
+                drawImageContain(g, skin, SKIN_X, SKIN_Y, SKIN_W, SKIN_H, true, 1.0);
             } else {
                 System.out.println("!!! Скин для " + nick + " не найден ни в одном источнике.");
             }
@@ -75,14 +75,14 @@ public class PassportGenerator {
             System.out.println("!!! Не удалось загрузить скин для " + nick + ": " + e);
         }
 
-        // 2. Аватар Telegram — ровно внутри квадрата
+        // 2. Аватар Telegram — в левом нижнем квадрате
         if (telegramAvatar != null) {
             drawImageCover(g, telegramAvatar,
                     TG_X + TG_PADDING, TG_Y + TG_PADDING,
                     TG_W - TG_PADDING * 2, TG_H - TG_PADDING * 2);
         }
 
-        // 3. HZMINE+ — ровно внутри квадрата
+        // 3. Пин HZMINE+ — в правом нижнем квадрате (если разблокирован)
         boolean hasPlus = pins != null && pins.unlocked != null && pins.unlocked.contains("hzmine_plus");
         if (hasPlus) {
             drawPin(g, "hzmine_plus",
@@ -90,7 +90,7 @@ public class PassportGenerator {
                     PLUS_W - PLUS_PADDING * 2, PLUS_H - PLUS_PADDING * 2);
         }
 
-        // 4. Строка 1: НИК + ПИН (по центру)
+        // 4. Строка 1: НИК + ПИН (по центру области)
         String currentPin = (pins == null || pins.current == null || pins.current.isBlank()
                 || pins.current.equals("—")) ? null : pins.current;
 
