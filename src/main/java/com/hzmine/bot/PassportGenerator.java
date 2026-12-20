@@ -16,12 +16,18 @@ public class PassportGenerator {
 
     // ==== Большой квадрат (внутренняя область рамки) ====
     private static final int SKIN_X = 44,  SKIN_Y = 42,  SKIN_W = 326, SKIN_H = 376;
-    // Внутренний отступ, чтобы персонаж не выходил и не упирался в рамку
     private static final int SKIN_PADDING = 12;
+    // Сдвиг персонажа: + вниз, - вверх
+    private static final int SKIN_OFFSET_Y = 14;
 
     // ==== Маленькие квадраты (внутренние области рамок) ====
     private static final int TG_X = 64,   TG_Y = 580,   TG_W = 114,   TG_H = 114;
     private static final int PLUS_X = 242, PLUS_Y = 580, PLUS_W = 114, PLUS_H = 114;
+
+    // Сдвиги аватарки TG и галочки (отрицательные = влево/вверх)
+    private static final int TG_SHIFT_Y = -6;
+    private static final int PLUS_SHIFT_X = -6;
+    private static final int PLUS_SHIFT_Y = -6;
 
     // ==== Текстовые строки ====
     private static final int TEXT_LEFT_X   = 400;
@@ -61,15 +67,22 @@ public class PassportGenerator {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
 
-        // 1. PFP — строго внутри рамки с отступом
+        // 1. PFP — внутри рамки, опущен ниже
         try {
             BufferedImage pfp = downloadPfp(uuid, nick);
             if (pfp != null) {
+                Shape oldClip = g.getClip();
+                g.setClip(SKIN_X, SKIN_Y, SKIN_W, SKIN_H);
+
                 drawImageContain(g,
                         pfp,
-                        SKIN_X + SKIN_PADDING, SKIN_Y + SKIN_PADDING,
-                        SKIN_W - SKIN_PADDING * 2, SKIN_H - SKIN_PADDING * 2,
+                        SKIN_X + SKIN_PADDING,
+                        SKIN_Y + SKIN_PADDING + SKIN_OFFSET_Y,
+                        SKIN_W - SKIN_PADDING * 2,
+                        SKIN_H - SKIN_PADDING * 2 - SKIN_OFFSET_Y,
                         false, 1.0);
+
+                g.setClip(oldClip);
             } else {
                 System.out.println("!!! PFP для " + nick + " не найден ни в одном источнике.");
             }
@@ -77,18 +90,19 @@ public class PassportGenerator {
             System.out.println("!!! Не удалось загрузить PFP для " + nick + ": " + e);
         }
 
-        // 2. Аватар Telegram — ровно на весь внутренний квадрат (0 отступов, клип по квадрату)
+        // 2. Аватар Telegram — приподнят, клип строго по квадрату
         if (telegramAvatar != null) {
-            drawImageCover(g, telegramAvatar, TG_X, TG_Y, TG_W, TG_H);
+            drawImageCoverShifted(g, telegramAvatar, TG_X, TG_Y, TG_W, TG_H, 0, TG_SHIFT_Y);
         }
 
-        // 3. Галочка HZMINE+ — обрезаем прозрачные поля и на весь квадрат (0 отступов, клип по квадрату)
+        // 3. Галочка HZMINE+ — левее и вверх, клип строго по квадрату
         boolean hasPlus = pins != null && pins.unlocked != null && pins.unlocked.contains("hzmine_plus");
         if (hasPlus) {
-            drawPinTrimmed(g, "check", PLUS_X, PLUS_Y, PLUS_W, PLUS_H, true);
+            drawPinTrimmedShifted(g, "check", PLUS_X, PLUS_Y, PLUS_W, PLUS_H,
+                    PLUS_SHIFT_X, PLUS_SHIFT_Y);
         }
 
-        // 4. Строка 1: НИК + ПИН (жирный)
+        // 4. Строка 1: НИК + ПИН
         String currentPin = (pins == null || pins.current == null || pins.current.isBlank()
                 || pins.current.equals("—")) ? null : pins.current;
 
@@ -107,10 +121,10 @@ public class PassportGenerator {
         if (currentPin != null) {
             int pinX = startX + nickWidth + PIN_ICON_GAP;
             int pinY = LINE1_BASELINE_Y - PIN_ICON_SIZE + 10;
-            drawPinTrimmed(g, currentPin, pinX, pinY, PIN_ICON_SIZE, PIN_ICON_SIZE, false);
+            drawPinTrimmed(g, currentPin, pinX, pinY, PIN_ICON_SIZE, PIN_ICON_SIZE);
         }
 
-        // 5. Строка 2: UUID (жирный)
+        // 5. Строка 2: UUID
         String shortUuid = (uuid != null && uuid.length() >= 8) ? uuid.substring(0, 8) : String.valueOf(uuid);
         g.setFont(getChaosFont(Font.BOLD, INFO_FONT_SIZE));
         FontMetrics fmUuid = g.getFontMetrics();
@@ -122,7 +136,7 @@ public class PassportGenerator {
         g.drawString("UUID:", uuidStartX, LINE2_BASELINE_Y);
         g.drawString(shortUuid, uuidStartX + uuidLabelW + LABEL_VALUE_GAP, LINE2_BASELINE_Y);
 
-        // 6. Строка 3: дата привязки (жирный)
+        // 6. Строка 3: дата привязки
         String dateStr = formatDate(linkedAt);
         g.setFont(getChaosFont(Font.BOLD, INFO_FONT_SIZE));
         FontMetrics fmDate = g.getFontMetrics();
@@ -201,23 +215,19 @@ public class PassportGenerator {
         int sh = skin.getHeight();
         int scale = 4;
 
-        // 16x19 (голова + торс + руки)
         BufferedImage bust = new BufferedImage(16 * scale, 19 * scale, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = bust.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                 RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
 
-        // Голова
         g.drawImage(skin, 4 * scale, 0, 12 * scale, 8 * scale, 8, 8, 16, 16, null);
 
-        // Торс
         g.drawImage(skin, 4 * scale, 8 * scale, 12 * scale, 16 * scale, 20, 20, 28, 28, null);
         for (int i = 0; i < 3; i++) {
             g.drawImage(skin, 4 * scale, (16 + i) * scale, 12 * scale, (17 + i) * scale,
                     20, 27, 28, 28, null);
         }
 
-        // Правая рука
         if (sh >= 64) {
             g.drawImage(skin, 0, 8 * scale, 4 * scale, 19 * scale, 44, 20, 48, 31, null);
         } else {
@@ -228,7 +238,6 @@ public class PassportGenerator {
             }
         }
 
-        // Левая рука
         if (sh >= 64) {
             g.drawImage(skin, 12 * scale, 8 * scale, 16 * scale, 19 * scale, 36, 52, 40, 63, null);
         } else {
@@ -240,7 +249,6 @@ public class PassportGenerator {
             }
         }
 
-        // Overlay-слой (шапка/куртка)
         if (sh >= 64) {
             g.drawImage(skin, 4 * scale, 0, 12 * scale, 8 * scale, 40, 8, 48, 16, null);
 
@@ -313,10 +321,29 @@ public class PassportGenerator {
     }
 
     /**
-     * Рисует пин/иконку: обрезает прозрачные края,
-     * затем либо заполняет квадрат целиком (cover = true), либо вписывает (contain).
+     * Рисует изображение с заполнением квадрата (cover) и сдвигом внутри клипа.
+     * dx, dy — сдвиг (отрицательные = влево/вверх), клип остаётся строго по (x,y,w,h).
      */
-    private void drawPinTrimmed(Graphics2D g, String pinName, int x, int y, int w, int h, boolean cover) {
+    private void drawImageCoverShifted(Graphics2D g, BufferedImage img,
+                                       int x, int y, int w, int h, int dx, int dy) {
+        if (img == null) return;
+
+        Shape oldClip = g.getClip();
+        g.setClip(x, y, w, h);
+
+        // Расширяем область отрисовки так, чтобы после сдвига не было пустот,
+        // но центр картинки смещался на dx/dy.
+        int drawX = x + 2 * dx;
+        int drawY = y + 2 * dy;
+        int drawW = w - 2 * dx;
+        int drawH = h - 2 * dy;
+
+        drawImageCover(g, img, drawX, drawY, drawW, drawH);
+
+        g.setClip(oldClip);
+    }
+
+    private void drawPinTrimmed(Graphics2D g, String pinName, int x, int y, int w, int h) {
         if (pinName == null || pinName.isBlank()) return;
 
         File f = new File(imagesFolder, pinName + ".png");
@@ -328,11 +355,30 @@ public class PassportGenerator {
             try {
                 BufferedImage img = ImageIO.read(f);
                 img = trimTransparent(img);
-                if (cover) {
-                    drawImageCover(g, img, x, y, w, h);
-                } else {
-                    drawImageContain(g, img, x, y, w, h, false, 1.0);
-                }
+                drawImageContain(g, img, x, y, w, h, false, 1.0);
+                return;
+            } catch (Exception e) {
+                System.out.println("!!! Не удалось прочитать пин " + f.getName() + ": " + e);
+            }
+        }
+
+        drawTextBadge(g, pinName, x, y, w, h);
+    }
+
+    private void drawPinTrimmedShifted(Graphics2D g, String pinName,
+                                       int x, int y, int w, int h, int dx, int dy) {
+        if (pinName == null || pinName.isBlank()) return;
+
+        File f = new File(imagesFolder, pinName + ".png");
+        if (!f.exists() && pinName.equals("check")) {
+            f = new File(imagesFolder, "hzmine_plus.png");
+        }
+
+        if (f.exists()) {
+            try {
+                BufferedImage img = ImageIO.read(f);
+                img = trimTransparent(img);
+                drawImageCoverShifted(g, img, x, y, w, h, dx, dy);
                 return;
             } catch (Exception e) {
                 System.out.println("!!! Не удалось прочитать пин " + f.getName() + ": " + e);
