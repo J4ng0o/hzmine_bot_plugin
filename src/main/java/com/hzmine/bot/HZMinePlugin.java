@@ -36,6 +36,9 @@ public class HZMinePlugin extends JavaPlugin {
         // Все картинки из images/
         copyAllImages();
 
+        // Все модели из models/
+        copyAllModels();
+
         // Шрифт CHAOS16 (поддерживаем и .otf, и .ttf)
         boolean fontCopied = false;
         for (String font : new String[]{"fonts/chaos16.otf", "fonts/chaos16.ttf"}) {
@@ -45,7 +48,7 @@ public class HZMinePlugin extends JavaPlugin {
             }
         }
         if (!fontCopied) {
-        getLogger().warning("В JAR нет fonts/chaos16.otf или .ttf — будет использован SansSerif.");
+            getLogger().warning("В JAR нет fonts/chaos16.otf или .ttf — будет использован SansSerif.");
         }
 
         // Менеджеры
@@ -56,6 +59,16 @@ public class HZMinePlugin extends JavaPlugin {
         pinsReader = new PinsReader(pinsFolder);
 
         passportGenerator = new PassportGenerator(new File(getDataFolder(), "images"));
+
+        // Камера для рендера модели
+        passportGenerator.setCamera(
+                getConfig().getDouble("passport.render.yaw", -25),
+                getConfig().getDouble("passport.render.pitch", 10),
+                getConfig().getDouble("passport.render.roll", 5),
+                getConfig().getDouble("passport.render.zoom", 1.15),
+                getConfig().getDouble("passport.render.offset-x", 0),
+                getConfig().getDouble("passport.render.offset-y", 0)
+        );
 
         String token = getConfig().getString("bot-token", "");
         long adminId = getConfig().getLong("admin-id", 0);
@@ -112,10 +125,52 @@ public class HZMinePlugin extends JavaPlugin {
                     "welcome.png", "ghost.png", "eagle.png", "hzmine_plus.png",
                     "pumpkin.png", "beta_tester.png", "nox_drift.png",
                     "hoverboard.png", "broom.png", "angry.png", "letter.png",
-                    "personal.png", "admin.png"
+                    "personal.png", "admin.png", "check.png"
             };
             for (String img : images) {
                 String path = "images/" + img;
+                if (getResource(path) != null) {
+                    File target = new File(getDataFolder(), path);
+                    if (!target.exists()) {
+                        saveResource(path, false);
+                    }
+                }
+            }
+        }
+    }
+
+    private void copyAllModels() {
+        boolean copiedFromJar = false;
+
+        try {
+            URL url = getClass().getProtectionDomain().getCodeSource().getLocation();
+            File source = new File(url.toURI());
+
+            if (source.isFile() && source.getName().endsWith(".jar")) {
+                try (JarFile jar = new JarFile(source)) {
+                    Enumeration<JarEntry> entries = jar.entries();
+                    while (entries.hasMoreElements()) {
+                        JarEntry entry = entries.nextElement();
+                        String name = entry.getName();
+                        if (entry.isDirectory()) continue;
+                        if (!name.startsWith("models/")) continue;
+
+                        File target = new File(getDataFolder(), name);
+                        if (!target.exists()) {
+                            saveResource(name, false);
+                        }
+                    }
+                    copiedFromJar = true;
+                }
+            }
+        } catch (Exception e) {
+            getLogger().warning("Не удалось перечислить models/ в JAR: " + e.getMessage());
+        }
+
+        if (!copiedFromJar) {
+            String[] models = {"passport.obj", "passport.mtl", "cube.obj"};
+            for (String m : models) {
+                String path = "models/" + m;
                 if (getResource(path) != null) {
                     File target = new File(getDataFolder(), path);
                     if (!target.exists()) {
