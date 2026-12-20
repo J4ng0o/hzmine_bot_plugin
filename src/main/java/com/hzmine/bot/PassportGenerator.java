@@ -28,14 +28,14 @@ public class PassportGenerator {
     private static final int TEXT_LEFT_X   = 400;
     private static final int TEXT_RIGHT_X  = 975;
 
-    private static final int LINE1_BASELINE_Y = 92;
-    private static final int LINE2_BASELINE_Y = 206;
-    private static final int LINE3_BASELINE_Y = 320;
+    private static final int LINE1_BASELINE_Y = 88;
+    private static final int LINE2_BASELINE_Y = 202;
+    private static final int LINE3_BASELINE_Y = 316;
 
-    private static final float NICK_FONT_SIZE = 52f;
-    private static final float INFO_FONT_SIZE = 42f;
+    private static final float NICK_FONT_SIZE = 54f;
+    private static final float INFO_FONT_SIZE = 44f;
 
-    private static final int PIN_ICON_SIZE = 60;
+    private static final int PIN_ICON_SIZE = 64;
     private static final int PIN_ICON_GAP = 14;
 
     private static final int LABEL_VALUE_GAP = 12;
@@ -62,9 +62,9 @@ public class PassportGenerator {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 
-        // 1. PFP (квадратная голова) — по центру большого квадрата
+        // 1. PFP — фронтальный 2D-бюст, собранный из текстуры скина
         try {
-            BufferedImage pfp = downloadAvatar(uuid, nick);
+            BufferedImage pfp = downloadPfp(uuid, nick);
             if (pfp != null) {
                 drawImageContain(g, pfp, SKIN_X, SKIN_Y, SKIN_W, SKIN_H, false, 1.0);
             } else {
@@ -176,17 +176,60 @@ public class PassportGenerator {
         return chaosFont.deriveFont(style, size);
     }
 
-    // ===== Загрузка PFP (голова) =====
+    // ===== Загрузка PFP (сборка фронтального бюста из текстуры) =====
 
-    private BufferedImage downloadAvatar(String uuid, String nick) {
-        BufferedImage img = readImage("https://mc-heads.net/avatar/" + nick + "/256");
-        if (img != null) return img;
+    private BufferedImage downloadPfp(String uuid, String nick) {
+        // 1. Пробуем собрать бюст из текстуры скина
+        BufferedImage skin = readImage("https://mc-heads.net/skin/" + nick);
+        if (skin == null && uuid != null && !uuid.isBlank()) {
+            skin = readImage("https://crafatar.com/skins/" + uuid);
+        }
+        if (skin != null) {
+            return buildFrontBust(skin);
+        }
+
+        // 2. Fallback: только голова
+        BufferedImage avatar = readImage("https://mc-heads.net/avatar/" + nick + "/256");
+        if (avatar != null) return avatar;
 
         if (uuid != null && !uuid.isBlank()) {
-            img = readImage("https://crafatar.com/avatars/" + uuid + "?size=256&overlay");
-            if (img != null) return img;
+            BufferedImage craf = readImage("https://crafatar.com/avatars/" + uuid + "?size=256&overlay");
+            if (craf != null) return craf;
         }
         return null;
+    }
+
+    /**
+     * Собирает фронтальный 2D-бюст 16x16 из текстуры скина:
+     * голова, торс и руки (верхняя часть), прозрачный фон.
+     */
+    private BufferedImage buildFrontBust(BufferedImage skin) {
+        int sh = skin.getHeight();
+
+        BufferedImage bust = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = bust.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+
+        // Голова: (8,8) 8x8 → в (4,0)
+        g.drawImage(skin, 4, 0, 12, 8, 8, 8, 16, 16, null);
+
+        // Торс: (20,20) 8x8 → в (4,8)
+        g.drawImage(skin, 4, 8, 12, 16, 20, 20, 28, 28, null);
+
+        // Правая рука: (44,20) 4x8 → в (0,8)
+        g.drawImage(skin, 0, 8, 4, 16, 44, 20, 48, 28, null);
+
+        // Левая рука: в 64x64 — (36,52), в 64x32 — зеркалим правую
+        if (sh >= 64) {
+            g.drawImage(skin, 12, 8, 16, 16, 36, 52, 40, 60, null);
+        } else {
+            BufferedImage rightArm = skin.getSubimage(44, 20, 4, 8);
+            g.drawImage(rightArm, 12, 8, 16, 16, 4, 0, 0, 8, null);
+        }
+
+        g.dispose();
+        return bust;
     }
 
     private BufferedImage readImage(String urlStr) {
@@ -246,7 +289,6 @@ public class PassportGenerator {
     private void drawPin(Graphics2D g, String pinName, int x, int y, int w, int h) {
         if (pinName == null || pinName.isBlank()) return;
 
-        // Для check — сначала check.png, потом fallback на hzmine_plus.png
         File f = new File(imagesFolder, pinName + ".png");
         if (!f.exists() && pinName.equals("check")) {
             f = new File(imagesFolder, "hzmine_plus.png");
