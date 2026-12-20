@@ -14,20 +14,23 @@ import java.util.TimeZone;
 
 public class PassportGenerator {
 
-    // ==== Большой квадрат (внутренняя область рамки) ====
+    // ==== Большой квадрат (PFP) ====
     private static final int SKIN_X = 44,  SKIN_Y = 42,  SKIN_W = 326, SKIN_H = 376;
-    private static final int SKIN_PADDING = 12;
-    // Сдвиг персонажа: + вниз, - вверх
-    private static final int SKIN_OFFSET_Y = 14;
+    // + вниз (чтобы точно не было зазора снизу, лишнее срежется clip'ом)
+    private static final int SKIN_OFFSET_Y = 4;
 
-    // ==== Маленькие квадраты (внутренние области рамок) ====
-    private static final int TG_X = 64,   TG_Y = 580,   TG_W = 114,   TG_H = 114;
-    private static final int PLUS_X = 242, PLUS_Y = 580, PLUS_W = 114, PLUS_H = 114;
+    // ==== Маленькие квадраты (ВНЕШНИЕ границы рамок) ====
+    private static final int TG_OUTER_X = 64,   TG_OUTER_Y = 580,  TG_OUTER_SIZE = 114;
+    private static final int PLUS_OUTER_X = 242, PLUS_OUTER_Y = 580, PLUS_OUTER_SIZE = 114;
 
-    // Сдвиги аватарки TG и галочки (отрицательные = влево/вверх)
-    private static final int TG_SHIFT_Y = -6;
-    private static final int PLUS_SHIFT_X = -6;
-    private static final int PLUS_SHIFT_Y = -6;
+    // Толщина коричневой рамки на фоне
+    private static final int FRAME_THICKNESS = 14;
+
+    // Микро-сдвиги внутри маленьких квадратов
+    private static final int TG_SHIFT_X = 0;
+    private static final int TG_SHIFT_Y = -2;
+    private static final int PLUS_SHIFT_X = -2;
+    private static final int PLUS_SHIFT_Y = -2;
 
     // ==== Текстовые строки ====
     private static final int TEXT_LEFT_X   = 400;
@@ -67,22 +70,16 @@ public class PassportGenerator {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
 
-        // 1. PFP — внутри рамки, опущен ниже
+        // 1. PFP — строго внутри большой рамки, прижат к низу без зазора
         try {
             BufferedImage pfp = downloadPfp(uuid, nick);
             if (pfp != null) {
-                Shape oldClip = g.getClip();
+                Shape old = g.getClip();
                 g.setClip(SKIN_X, SKIN_Y, SKIN_W, SKIN_H);
 
-                drawImageContain(g,
-                        pfp,
-                        SKIN_X + SKIN_PADDING,
-                        SKIN_Y + SKIN_PADDING + SKIN_OFFSET_Y,
-                        SKIN_W - SKIN_PADDING * 2,
-                        SKIN_H - SKIN_PADDING * 2 - SKIN_OFFSET_Y,
-                        false, 1.0);
+                drawImageContainBottom(g, pfp, SKIN_X, SKIN_Y, SKIN_W, SKIN_H, SKIN_OFFSET_Y);
 
-                g.setClip(oldClip);
+                g.setClip(old);
             } else {
                 System.out.println("!!! PFP для " + nick + " не найден ни в одном источнике.");
             }
@@ -90,15 +87,27 @@ public class PassportGenerator {
             System.out.println("!!! Не удалось загрузить PFP для " + nick + ": " + e);
         }
 
-        // 2. Аватар Telegram — приподнят, клип строго по квадрату
+        // Внутренние области маленьких квадратов
+        int tgInnerX = TG_OUTER_X + FRAME_THICKNESS;
+        int tgInnerY = TG_OUTER_Y + FRAME_THICKNESS;
+        int tgInnerSize = TG_OUTER_SIZE - FRAME_THICKNESS * 2;
+
+        int plusInnerX = PLUS_OUTER_X + FRAME_THICKNESS;
+        int plusInnerY = PLUS_OUTER_Y + FRAME_THICKNESS;
+        int plusInnerSize = PLUS_OUTER_SIZE - FRAME_THICKNESS * 2;
+
+        // 2. Аватар Telegram
         if (telegramAvatar != null) {
-            drawImageCoverShifted(g, telegramAvatar, TG_X, TG_Y, TG_W, TG_H, 0, TG_SHIFT_Y);
+            drawImageCoverClipped(g, telegramAvatar,
+                    tgInnerX, tgInnerY, tgInnerSize, tgInnerSize,
+                    TG_SHIFT_X, TG_SHIFT_Y);
         }
 
-        // 3. Галочка HZMINE+ — левее и вверх, клип строго по квадрату
+        // 3. Галочка HZMINE+
         boolean hasPlus = pins != null && pins.unlocked != null && pins.unlocked.contains("hzmine_plus");
         if (hasPlus) {
-            drawPinTrimmedShifted(g, "check", PLUS_X, PLUS_Y, PLUS_W, PLUS_H,
+            drawPinClipped(g, "check",
+                    plusInnerX, plusInnerY, plusInnerSize, plusInnerSize,
                     PLUS_SHIFT_X, PLUS_SHIFT_Y);
         }
 
@@ -197,9 +206,7 @@ public class PassportGenerator {
         if (skin == null && uuid != null && !uuid.isBlank()) {
             skin = readImage("https://crafatar.com/skins/" + uuid);
         }
-        if (skin != null) {
-            return buildFrontBust(skin);
-        }
+        if (skin != null) return buildFrontBust(skin);
 
         BufferedImage avatar = readImage("https://mc-heads.net/avatar/" + nick + "/256");
         if (avatar != null) return avatar;
@@ -211,55 +218,53 @@ public class PassportGenerator {
         return null;
     }
 
+    /**
+     * Собирает фронтальный бюст 16x20 из стандартной текстуры скина:
+     * голова 8x8, торс 8x12, руки 4x12, плюс overlay-слой (если 64x64).
+     */
     private BufferedImage buildFrontBust(BufferedImage skin) {
         int sh = skin.getHeight();
         int scale = 4;
 
-        BufferedImage bust = new BufferedImage(16 * scale, 19 * scale, BufferedImage.TYPE_INT_ARGB);
+        // 16x20 → 64x80
+        BufferedImage bust = new BufferedImage(16 * scale, 20 * scale, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = bust.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                 RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
 
+        // --- Базовый слой ---
+        // Голова (8,8) 8x8 → (4,0)
         g.drawImage(skin, 4 * scale, 0, 12 * scale, 8 * scale, 8, 8, 16, 16, null);
 
-        g.drawImage(skin, 4 * scale, 8 * scale, 12 * scale, 16 * scale, 20, 20, 28, 28, null);
-        for (int i = 0; i < 3; i++) {
-            g.drawImage(skin, 4 * scale, (16 + i) * scale, 12 * scale, (17 + i) * scale,
-                    20, 27, 28, 28, null);
-        }
+        // Торс (20,20) 8x12 → (4,8)
+        g.drawImage(skin, 4 * scale, 8 * scale, 12 * scale, 20 * scale, 20, 20, 28, 32, null);
 
+        // Правая рука (44,20) 4x12 → (0,8)
+        g.drawImage(skin, 0, 8 * scale, 4 * scale, 20 * scale, 44, 20, 48, 32, null);
+
+        // Левая рука
         if (sh >= 64) {
-            g.drawImage(skin, 0, 8 * scale, 4 * scale, 19 * scale, 44, 20, 48, 31, null);
+            // (36,52) 4x12 → (12,8)
+            g.drawImage(skin, 12 * scale, 8 * scale, 16 * scale, 20 * scale, 36, 52, 40, 64, null);
         } else {
-            g.drawImage(skin, 0, 8 * scale, 4 * scale, 16 * scale, 44, 20, 48, 28, null);
-            for (int i = 0; i < 3; i++) {
-                g.drawImage(skin, 0, (16 + i) * scale, 4 * scale, (17 + i) * scale,
-                        44, 27, 48, 28, null);
-            }
+            // Зеркалим правую руку
+            BufferedImage rightArm = skin.getSubimage(44, 20, 4, 12);
+            g.drawImage(rightArm, 12 * scale, 8 * scale, 16 * scale, 20 * scale, 4, 0, 0, 12, null);
         }
 
+        // --- Overlay-слой (шапка/куртка), если 64x64 ---
         if (sh >= 64) {
-            g.drawImage(skin, 12 * scale, 8 * scale, 16 * scale, 19 * scale, 36, 52, 40, 63, null);
-        } else {
-            BufferedImage rightArm = skin.getSubimage(44, 20, 4, 8);
-            g.drawImage(rightArm, 12 * scale, 8 * scale, 16 * scale, 16 * scale, 4, 0, 0, 8, null);
-            for (int i = 0; i < 3; i++) {
-                g.drawImage(rightArm, 12 * scale, (16 + i) * scale, 16 * scale, (17 + i) * scale,
-                        4, 7, 0, 8, null);
-            }
-        }
-
-        if (sh >= 64) {
+            // Голова overlay (40,8) 8x8
             g.drawImage(skin, 4 * scale, 0, 12 * scale, 8 * scale, 40, 8, 48, 16, null);
 
-            g.drawImage(skin, 4 * scale, 8 * scale, 12 * scale, 16 * scale, 20, 36, 28, 44, null);
-            for (int i = 0; i < 3; i++) {
-                g.drawImage(skin, 4 * scale, (16 + i) * scale, 12 * scale, (17 + i) * scale,
-                        20, 43, 28, 44, null);
-            }
+            // Торс overlay (20,36) 8x12
+            g.drawImage(skin, 4 * scale, 8 * scale, 12 * scale, 20 * scale, 20, 36, 28, 48, null);
 
-            g.drawImage(skin, 0, 8 * scale, 4 * scale, 19 * scale, 44, 36, 48, 47, null);
-            g.drawImage(skin, 12 * scale, 8 * scale, 16 * scale, 19 * scale, 52, 52, 56, 63, null);
+            // Правая рука overlay (44,36) 4x12
+            g.drawImage(skin, 0, 8 * scale, 4 * scale, 20 * scale, 44, 36, 48, 48, null);
+
+            // Левая рука overlay (52,52) 4x12
+            g.drawImage(skin, 12 * scale, 8 * scale, 16 * scale, 20 * scale, 52, 52, 56, 64, null);
         }
 
         g.dispose();
@@ -292,8 +297,11 @@ public class PassportGenerator {
 
     // ===== Рисование =====
 
-    private void drawImageContain(Graphics2D g, BufferedImage img, int x, int y, int w, int h,
-                                  boolean alignBottom, double zoom) {
+    /**
+     * Вписывает картинку по пропорциям и прижимает к нижней границе (без зазора снизу).
+     */
+    private void drawImageContainBottom(Graphics2D g, BufferedImage img,
+                                        int x, int y, int w, int h, int dy) {
         if (img == null) return;
 
         double imgRatio = (double) img.getWidth() / img.getHeight();
@@ -308,39 +316,66 @@ public class PassportGenerator {
             drawW = (int) (h * imgRatio);
         }
 
-        drawW = (int) (drawW * zoom);
-        drawH = (int) (drawH * zoom);
-
         int drawX = x + (w - drawW) / 2;
-        int drawY = alignBottom ? (y + h - drawH) : (y + (h - drawH) / 2);
+        int drawY = y + h - drawH + dy; // низ + сдвиг
 
-        Shape oldClip = g.getClip();
-        g.setClip(x, y, w, h);
         g.drawImage(img, drawX, drawY, drawW, drawH, null);
-        g.setClip(oldClip);
     }
 
-    /**
-     * Рисует изображение с заполнением квадрата (cover) и сдвигом внутри клипа.
-     * dx, dy — сдвиг (отрицательные = влево/вверх), клип остаётся строго по (x,y,w,h).
-     */
-    private void drawImageCoverShifted(Graphics2D g, BufferedImage img,
+    private void drawImageCoverClipped(Graphics2D g, BufferedImage img,
                                        int x, int y, int w, int h, int dx, int dy) {
         if (img == null) return;
 
-        Shape oldClip = g.getClip();
+        Shape old = g.getClip();
         g.setClip(x, y, w, h);
 
-        // Расширяем область отрисовки так, чтобы после сдвига не было пустот,
-        // но центр картинки смещался на dx/dy.
-        int drawX = x + 2 * dx;
-        int drawY = y + 2 * dy;
-        int drawW = w - 2 * dx;
-        int drawH = h - 2 * dy;
+        int pad = 16;
+        int boxX = x - pad + dx;
+        int boxY = y - pad + dy;
+        int boxW = w + pad * 2;
+        int boxH = h + pad * 2;
 
-        drawImageCover(g, img, drawX, drawY, drawW, drawH);
+        double imgRatio = (double) img.getWidth() / img.getHeight();
+        double boxRatio = (double) boxW / boxH;
 
-        g.setClip(oldClip);
+        int drawW, drawH, drawX, drawY;
+        if (imgRatio > boxRatio) {
+            drawH = boxH;
+            drawW = (int) (boxH * imgRatio);
+            drawX = boxX - (drawW - boxW) / 2;
+            drawY = boxY;
+        } else {
+            drawW = boxW;
+            drawH = (int) (boxW / imgRatio);
+            drawX = boxX;
+            drawY = boxY - (drawH - boxH) / 2;
+        }
+
+        g.drawImage(img, drawX, drawY, drawW, drawH, null);
+        g.setClip(old);
+    }
+
+    private void drawPinClipped(Graphics2D g, String pinName,
+                                int x, int y, int w, int h, int dx, int dy) {
+        if (pinName == null || pinName.isBlank()) return;
+
+        File f = new File(imagesFolder, pinName + ".png");
+        if (!f.exists() && pinName.equals("check")) {
+            f = new File(imagesFolder, "hzmine_plus.png");
+        }
+
+        if (f.exists()) {
+            try {
+                BufferedImage img = ImageIO.read(f);
+                img = trimTransparent(img);
+                drawImageCoverClipped(g, img, x, y, w, h, dx, dy);
+                return;
+            } catch (Exception e) {
+                System.out.println("!!! Не удалось прочитать пин " + f.getName() + ": " + e);
+            }
+        }
+
+        drawTextBadge(g, pinName, x, y, w, h);
     }
 
     private void drawPinTrimmed(Graphics2D g, String pinName, int x, int y, int w, int h) {
@@ -355,30 +390,7 @@ public class PassportGenerator {
             try {
                 BufferedImage img = ImageIO.read(f);
                 img = trimTransparent(img);
-                drawImageContain(g, img, x, y, w, h, false, 1.0);
-                return;
-            } catch (Exception e) {
-                System.out.println("!!! Не удалось прочитать пин " + f.getName() + ": " + e);
-            }
-        }
-
-        drawTextBadge(g, pinName, x, y, w, h);
-    }
-
-    private void drawPinTrimmedShifted(Graphics2D g, String pinName,
-                                       int x, int y, int w, int h, int dx, int dy) {
-        if (pinName == null || pinName.isBlank()) return;
-
-        File f = new File(imagesFolder, pinName + ".png");
-        if (!f.exists() && pinName.equals("check")) {
-            f = new File(imagesFolder, "hzmine_plus.png");
-        }
-
-        if (f.exists()) {
-            try {
-                BufferedImage img = ImageIO.read(f);
-                img = trimTransparent(img);
-                drawImageCoverShifted(g, img, x, y, w, h, dx, dy);
+                drawImageContainBottom(g, img, x, y, w, h, 0);
                 return;
             } catch (Exception e) {
                 System.out.println("!!! Не удалось прочитать пин " + f.getName() + ": " + e);
@@ -429,30 +441,6 @@ public class PassportGenerator {
         int tx = x + (w - fm.stringWidth(label)) / 2;
         int ty = y + (h - fm.getHeight()) / 2 + fm.getAscent();
         g.drawString(label, tx, ty);
-    }
-
-    private void drawImageCover(Graphics2D g, BufferedImage img, int x, int y, int w, int h) {
-        if (img == null) return;
-        Shape oldClip = g.getClip();
-        g.setClip(x, y, w, h);
-
-        double imgRatio = (double) img.getWidth() / img.getHeight();
-        double boxRatio = (double) w / h;
-
-        int drawW, drawH, drawX, drawY;
-        if (imgRatio > boxRatio) {
-            drawH = h;
-            drawW = (int) (h * imgRatio);
-            drawX = x - (drawW - w) / 2;
-            drawY = y;
-        } else {
-            drawW = w;
-            drawH = (int) (w / imgRatio);
-            drawX = x;
-            drawY = y - (drawH - h) / 2;
-        }
-        g.drawImage(img, drawX, drawY, drawW, drawH, null);
-        g.setClip(oldClip);
     }
 
     private String formatDate(long millis) {
