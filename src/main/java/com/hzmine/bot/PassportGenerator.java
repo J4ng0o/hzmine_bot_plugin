@@ -14,14 +14,13 @@ import java.util.TimeZone;
 
 public class PassportGenerator {
 
-    // ==== Большой квадрат (скин) — внутренняя область рамки ====
+    // ==== Большой квадрат (PFP) ====
     private static final int SKIN_X = 44,  SKIN_Y = 42,  SKIN_W = 326, SKIN_H = 376;
 
-    // ==== Маленькие квадраты (внутренние области рамок) ====
+    // ==== Маленькие квадраты ====
     private static final int TG_X = 64,   TG_Y = 580,   TG_W = 114,   TG_H = 114;
     private static final int PLUS_X = 242, PLUS_Y = 580, PLUS_W = 114, PLUS_H = 114;
 
-    // ==== Внутренний отступ для картинок в маленьких квадратах ====
     private static final int TG_PADDING = 4;
     private static final int PLUS_PADDING = 4;
 
@@ -29,14 +28,14 @@ public class PassportGenerator {
     private static final int TEXT_LEFT_X   = 400;
     private static final int TEXT_RIGHT_X  = 975;
 
-    private static final int LINE1_BASELINE_Y = 98;
-    private static final int LINE2_BASELINE_Y = 213;
-    private static final int LINE3_BASELINE_Y = 328;
+    private static final int LINE1_BASELINE_Y = 92;
+    private static final int LINE2_BASELINE_Y = 206;
+    private static final int LINE3_BASELINE_Y = 320;
 
-    private static final float NICK_FONT_SIZE = 44f;
-    private static final float INFO_FONT_SIZE = 36f;
+    private static final float NICK_FONT_SIZE = 52f;
+    private static final float INFO_FONT_SIZE = 42f;
 
-    private static final int PIN_ICON_SIZE = 54;
+    private static final int PIN_ICON_SIZE = 60;
     private static final int PIN_ICON_GAP = 14;
 
     private static final int LABEL_VALUE_GAP = 12;
@@ -63,34 +62,33 @@ public class PassportGenerator {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 
-        // 1. Скин (фронтальный 2D-бюст) — в большом квадрате
+        // 1. PFP (квадратная голова) — по центру большого квадрата
         try {
-            BufferedImage skin = downloadSkinBust(uuid, nick);
-            if (skin != null) {
-                drawImageContain(g, skin, SKIN_X, SKIN_Y, SKIN_W, SKIN_H, true, 1.0);
+            BufferedImage pfp = downloadAvatar(uuid, nick);
+            if (pfp != null) {
+                drawImageContain(g, pfp, SKIN_X, SKIN_Y, SKIN_W, SKIN_H, false, 1.0);
             } else {
-                System.out.println("!!! Скин для " + nick + " не найден ни в одном источнике.");
+                System.out.println("!!! PFP для " + nick + " не найден ни в одном источнике.");
             }
         } catch (Exception e) {
-            System.out.println("!!! Не удалось загрузить скин для " + nick + ": " + e);
+            System.out.println("!!! Не удалось загрузить PFP для " + nick + ": " + e);
         }
 
-        // 2. Аватар Telegram — в левом нижнем квадрате
+        // 2. Аватар Telegram
         if (telegramAvatar != null) {
             drawImageCover(g, telegramAvatar,
                     TG_X + TG_PADDING, TG_Y + TG_PADDING,
                     TG_W - TG_PADDING * 2, TG_H - TG_PADDING * 2);
         }
 
-        // 3. Пин HZMINE+ — в правом нижнем квадрате (если разблокирован)
+        // 3. Галочка HZMINE+ (check.png, fallback hzmine_plus.png)
         boolean hasPlus = pins != null && pins.unlocked != null && pins.unlocked.contains("hzmine_plus");
         if (hasPlus) {
-            drawPin(g, "hzmine_plus",
-                    PLUS_X + PLUS_PADDING, PLUS_Y + PLUS_PADDING,
+            drawPin(g, "check", PLUS_X + PLUS_PADDING, PLUS_Y + PLUS_PADDING,
                     PLUS_W - PLUS_PADDING * 2, PLUS_H - PLUS_PADDING * 2);
         }
 
-        // 4. Строка 1: НИК + ПИН (по центру области)
+        // 4. Строка 1: НИК + ПИН
         String currentPin = (pins == null || pins.current == null || pins.current.isBlank()
                 || pins.current.equals("—")) ? null : pins.current;
 
@@ -112,7 +110,7 @@ public class PassportGenerator {
             drawPin(g, currentPin, pinX, pinY, PIN_ICON_SIZE, PIN_ICON_SIZE);
         }
 
-        // 5. Строка 2: UUID (по центру)
+        // 5. Строка 2: UUID
         String shortUuid = (uuid != null && uuid.length() >= 8) ? uuid.substring(0, 8) : String.valueOf(uuid);
         g.setFont(getChaosFont(Font.PLAIN, INFO_FONT_SIZE));
         FontMetrics fmUuid = g.getFontMetrics();
@@ -124,7 +122,7 @@ public class PassportGenerator {
         g.drawString("UUID:", uuidStartX, LINE2_BASELINE_Y);
         g.drawString(shortUuid, uuidStartX + uuidLabelW + LABEL_VALUE_GAP, LINE2_BASELINE_Y);
 
-        // 6. Строка 3: дата привязки (по центру)
+        // 6. Строка 3: дата привязки
         String dateStr = formatDate(linkedAt);
         g.setFont(getChaosFont(Font.PLAIN, INFO_FONT_SIZE));
         FontMetrics fmDate = g.getFontMetrics();
@@ -178,17 +176,14 @@ public class PassportGenerator {
         return chaosFont.deriveFont(style, size);
     }
 
-    // ===== Загрузка скина =====
+    // ===== Загрузка PFP (голова) =====
 
-    private BufferedImage downloadSkinBust(String uuid, String nick) {
-        BufferedImage img = readImage("https://mc-heads.net/body/" + nick + "/front");
-        if (img != null) return img;
-
-        img = readImage("https://mc-heads.net/body/" + nick + "/left");
+    private BufferedImage downloadAvatar(String uuid, String nick) {
+        BufferedImage img = readImage("https://mc-heads.net/avatar/" + nick + "/256");
         if (img != null) return img;
 
         if (uuid != null && !uuid.isBlank()) {
-            img = readImage("https://crafatar.com/renders/body/" + uuid + "?overlay");
+            img = readImage("https://crafatar.com/avatars/" + uuid + "?size=256&overlay");
             if (img != null) return img;
         }
         return null;
@@ -251,7 +246,12 @@ public class PassportGenerator {
     private void drawPin(Graphics2D g, String pinName, int x, int y, int w, int h) {
         if (pinName == null || pinName.isBlank()) return;
 
+        // Для check — сначала check.png, потом fallback на hzmine_plus.png
         File f = new File(imagesFolder, pinName + ".png");
+        if (!f.exists() && pinName.equals("check")) {
+            f = new File(imagesFolder, "hzmine_plus.png");
+        }
+
         if (f.exists()) {
             try {
                 BufferedImage img = ImageIO.read(f);
