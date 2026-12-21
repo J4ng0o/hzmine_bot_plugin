@@ -50,12 +50,12 @@ public class HZMineBot extends TelegramLongPollingBot {
     private final Map<String, ApplicationType> applicationTypes = new LinkedHashMap<>();
 
     private static final String WELCOME_TEXT =
-            "Привет! Я, бот сервера HZMINE. Здесь ты можешь купить HZMINE+," +
+            "Привет! Я, бот сервера HILLZ. Здесь ты можешь посетить наш магазин," +
             "ознакомиться с самой важной информацией для игры на сервере," +
             "Создать обращение, а так же узнать с чего начать!";
 
     private static final String CHANNEL_TEXT =
-            "Так же у нас есть [новостной канал](https://t.me/hzminechannel), советую подписаться.";
+            "Так же у нас есть [новостной канал](https://t.me/hillzhz), советую подписаться.";
 
     private static final String RULES_TEXT = """
             ◦ <b>Как попасть на сервер?</b>
@@ -140,6 +140,7 @@ public class HZMineBot extends TelegramLongPollingBot {
                 2. Причина (читы, баг):
                 3. Время и место происшествия:
                 4. Свидетели (если есть):
+                5. Что и как вообще произошло:
 
                 <b>Отправь следующим сообщением свой текст жалобы.</b>
                 Или нажми «Отмена», чтобы вернуться в меню.
