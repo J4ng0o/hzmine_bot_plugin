@@ -354,14 +354,7 @@ public class HZMineBot extends TelegramLongPollingBot {
                     SendPhoto photo = new SendPhoto();
                     photo.setChatId(String.valueOf(chatId));
                     photo.setPhoto(new InputFile(img));
-                    photo.setCaption("🪪 Паспорт HZMINE\n\nНик: " + p.nick);
-
-                    InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
-                    List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-                    rows.add(Collections.singletonList(button("Сменить пин", "pin_menu")));
-                    rows.add(Collections.singletonList(button("Назад", "back")));
-                    markup.setKeyboard(rows);
-                    photo.setReplyMarkup(markup);
+                    photo.setCaption("🪪 Паспорт HILLZ\n\nНик: " + p.nick);
 
                     execute(photo);
                     img.delete();
