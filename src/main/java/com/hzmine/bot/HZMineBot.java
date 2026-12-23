@@ -82,25 +82,13 @@ public class HZMineBot extends TelegramLongPollingBot {
 
             • <b>Жалоба</b> - если ты столкнулся с нарушением правил, читерством или багом.
 
-            • <b>Заявка на вступление</b> - классическая анкета для новых игроков, желающих попасть на сервер.
-
             • <b>Идея</b> - если у тебя есть предложение по улучшению сервера, новый ивент или механика.
 
             • <b>Вики</b> - если ты хочешь предложить новый раздел для нашей вики. Опиши, что и как должно работать.
             """.stripIndent().stripTrailing();
 
     private static final String DONATE_TEXT = """
-            Помимо нашей поддержки вы получаете:
-
-            ◦ <b>Команды:</b> /sit, /lay, /spin, /crawl, /hat, /piss, /eas give - найди своё место в этом мире
-
-            ◦ <b>Пин HZMINE+</b> - метка, которая выделит тебя среди других
-
-            ◦ <b>Больше пинов за ивенты</b> - твой вклад в события заметят
-
-            Функционал будет пополняться со временем, но сохранять свою нейтральность и не давать преимущество.
-
-            Приобрести HZMINE+ можно <a href="https://hzmine.millida.trade">тут</a>
+        Список товаров доступен по [ссылке](https://hillz.millida.trade)
             """.stripIndent().stripTrailing();
 
     public HZMineBot(DefaultBotOptions options, String token, long adminId, File dataFolder,
@@ -142,18 +130,6 @@ public class HZMineBot extends TelegramLongPollingBot {
                 5. Что и как вообще произошло:
 
                 <b>Отправь следующим сообщением свой текст жалобы.</b>
-                Или нажми «Отмена», чтобы вернуться в меню.
-                """.stripIndent().stripTrailing()));
-
-        applicationTypes.put("apply_join", new ApplicationType("Заявка на вступление", """
-                📝 <b>Пример заявки:</b>
-
-                1. Ваш никнейм:
-                2. Некоторые пожелания или цели игры на сервере:
-                3. Опыт игры на подобных SMP серверах (если есть):
-                4. Почему хочешь играть именно у нас?
-
-                <b>Отправь следующим сообщением свой заполненный текст.</b>
                 Или нажми «Отмена», чтобы вернуться в меню.
                 """.stripIndent().stripTrailing()));
 
@@ -312,7 +288,6 @@ public class HZMineBot extends TelegramLongPollingBot {
             InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
             List<List<InlineKeyboardButton>> rows = new ArrayList<>();
             rows.add(Collections.singletonList(button("Подать жалобу", "app_type_complaint")));
-            rows.add(Collections.singletonList(button("Подать заявку на вступление", "app_type_join")));
             rows.add(Collections.singletonList(button("Предложить идею", "app_type_idea")));
             rows.add(Collections.singletonList(button("Предложить добавление в вики", "app_type_wiki")));
             rows.add(Collections.singletonList(button("Отмена", "back")));
@@ -327,7 +302,6 @@ public class HZMineBot extends TelegramLongPollingBot {
             ApplicationType type;
             switch (key) {
                 case "complaint": type = applicationTypes.get("apply_complaint"); break;
-                case "join":      type = applicationTypes.get("apply_join"); break;
                 case "idea":      type = applicationTypes.get("apply_idea"); break;
                 case "wiki":      type = applicationTypes.get("apply_wiki"); break;
                 default:
@@ -650,7 +624,7 @@ public class HZMineBot extends TelegramLongPollingBot {
         rows.add(Collections.singletonList(button("Создать обращение", "apply")));
         rows.add(Collections.singletonList(button("С чего начать?", "start_guide")));
         rows.add(Collections.singletonList(button("Вики", "wiki")));
-        rows.add(Collections.singletonList(button("HZMINE+", "donate")));
+        rows.add(Collections.singletonList(button("Магазин", "donate")));
         markup.setKeyboard(rows);
         return markup;
     }
