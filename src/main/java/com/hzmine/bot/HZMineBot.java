@@ -88,7 +88,17 @@ public class HZMineBot extends TelegramLongPollingBot {
             """.stripIndent().stripTrailing();
 
     private static final String DONATE_TEXT = """
-        Список товаров доступен по [ссылке](https://hillz.millida.trade)
+            Помимо нашей поддержки вы получаете:
+
+            ◦ <b>Команды:</b> /sit, /lay, /spin, /crawl, /hat, /piss, /eas give - найди своё место в этом мире
+
+            ◦ <b>Пин HZMINE+</b> - метка, которая выделит тебя среди других
+
+            ◦ <b>Больше пинов за ивенты</b> - твой вклад в события заметят
+
+            Функционал будет пополняться со временем, но сохранять свою нейтральность и не давать преимущество.
+
+            Приобрести HZMINE+ можно <a href="https://hzmine.millida.trade">тут</a>
             """.stripIndent().stripTrailing();
 
     public HZMineBot(DefaultBotOptions options, String token, long adminId, File dataFolder,
