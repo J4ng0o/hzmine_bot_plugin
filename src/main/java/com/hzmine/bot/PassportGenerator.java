@@ -16,16 +16,13 @@ public class PassportGenerator {
 
     // ==== Большой квадрат (PFP) ====
     private static final int SKIN_X = 44,  SKIN_Y = 42,  SKIN_W = 326, SKIN_H = 376;
-    private static final int SKIN_OFFSET_Y = 4;
 
     // ==== Маленькие квадраты (ВНЕШНИЕ границы рамок) ====
     private static final int TG_OUTER_X = 64,   TG_OUTER_Y = 580,  TG_OUTER_SIZE = 114;
     private static final int PLUS_OUTER_X = 242, PLUS_OUTER_Y = 580, PLUS_OUTER_SIZE = 114;
 
-    // Толщина рамки (уменьшена, чтобы картинки были крупнее)
     private static final int FRAME_THICKNESS = 4;
 
-    // Сдвиги (0 = по центру)
     private static final int TG_SHIFT_X = 0;
     private static final int TG_SHIFT_Y = 0;
     private static final int PLUS_SHIFT_X = 0;
@@ -47,7 +44,7 @@ public class PassportGenerator {
 
     private static final int LABEL_VALUE_GAP = 12;
 
-    private static final Color TEXT_COLOR = new Color(43, 36, 28);
+    private static final Color TEXT_COLOR = new Color(26, 26, 26);
     private static final Color PIN_BG_COLOR = new Color(138, 107, 72, 180);
 
     private final File imagesFolder;
@@ -77,15 +74,17 @@ public class PassportGenerator {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
 
-        // 1. PFP — рендер из модели
+        // 1. PFP — рендер из модели, обрезаем прозрачные края и прижимаем к низу
         try {
             BufferedImage pfp = renderPfpFromModel(uuid, nick);
             if (pfp == null) pfp = downloadPfp(uuid, nick);
 
             if (pfp != null) {
+                pfp = trimTransparent(pfp); // убираем прозрачные поля
+
                 Shape old = g.getClip();
                 g.setClip(SKIN_X, SKIN_Y, SKIN_W, SKIN_H);
-                drawImageContainBottom(g, pfp, SKIN_X, SKIN_Y, SKIN_W, SKIN_H, SKIN_OFFSET_Y);
+                drawImageContainBottom(g, pfp, SKIN_X, SKIN_Y, SKIN_W, SKIN_H, 0);
                 g.setClip(old);
             } else {
                 System.out.println("!!! PFP для " + nick + " не найден.");
@@ -110,7 +109,7 @@ public class PassportGenerator {
                     TG_SHIFT_X, TG_SHIFT_Y);
         }
 
-        // 3. Галочка HZMINE+ (вписывание целиком, без обрезки)
+        // 3. Галочка HZMINE+
         boolean hasPlus = pins != null && pins.unlocked != null && pins.unlocked.contains("hzmine_plus");
         if (hasPlus) {
             drawPinContain(g, "check",
