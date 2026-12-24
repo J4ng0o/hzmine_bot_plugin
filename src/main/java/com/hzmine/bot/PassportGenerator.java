@@ -155,12 +155,12 @@ public class PassportGenerator {
         String dateStr = formatDate(linkedAt);
         g.setFont(getChaosFont(Font.BOLD, INFO_FONT_SIZE));
         FontMetrics fmDate = g.getFontMetrics();
-        int dateLabelW = fmDate.stringWidth("Привязан:");
+        int dateLabelW = fmDate.stringWidth("С нами с:");
         int dateValueW = fmDate.stringWidth(dateStr);
         int dateTotalW = dateLabelW + LABEL_VALUE_GAP + dateValueW;
         int dateStartX = TEXT_LEFT_X + (areaWidth - dateTotalW) / 2;
 
-        g.drawString("Привязан:", dateStartX, LINE3_BASELINE_Y);
+        g.drawString("С нами с:", dateStartX, LINE3_BASELINE_Y);
         g.drawString(dateStr, dateStartX + dateLabelW + LABEL_VALUE_GAP, LINE3_BASELINE_Y);
 
         g.dispose();
