@@ -17,7 +17,7 @@ public class PassportGenerator {
     // ==== Большой квадрат (PFP) ====
     private static final int SKIN_X = 44,  SKIN_Y = 42,  SKIN_W = 326, SKIN_H = 376;
 
-    // ==== Маленькие квадраты (ВНЕШНИЕ границы рамок) ====
+    // ==== Маленькие квадраты ====
     private static final int TG_OUTER_X = 64,   TG_OUTER_Y = 580,  TG_OUTER_SIZE = 114;
     private static final int PLUS_OUTER_X = 242, PLUS_OUTER_Y = 580, PLUS_OUTER_SIZE = 114;
 
@@ -74,7 +74,7 @@ public class PassportGenerator {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
 
-        // 1. PFP — рендер из модели, обрезаем прозрачные края и прижимаем к низу
+        // 1. PFP
         try {
             BufferedImage pfp = renderPfpFromModel(uuid, nick);
             if (pfp == null) pfp = downloadPfp(uuid, nick);
@@ -94,7 +94,6 @@ public class PassportGenerator {
             System.out.println("!!! Не удалось получить PFP для " + nick + ": " + e);
         }
 
-        // Внутренние области маленьких квадратов
         int tgInnerX = TG_OUTER_X + FRAME_THICKNESS;
         int tgInnerY = TG_OUTER_Y + FRAME_THICKNESS;
         int tgInnerSize = TG_OUTER_SIZE - FRAME_THICKNESS * 2;
@@ -110,7 +109,7 @@ public class PassportGenerator {
                     TG_SHIFT_X, TG_SHIFT_Y);
         }
 
-        // 3. Галочка HZMINE+ — центрирована
+        // 3. Галочка HZMINE+
         boolean hasPlus = pins != null && pins.unlocked != null && pins.unlocked.contains("hzmine_plus");
         if (hasPlus) {
             drawPinContain(g, "check",
@@ -139,29 +138,23 @@ public class PassportGenerator {
             drawPinTrimmed(g, currentPin, pinX, pinY, PIN_ICON_SIZE, PIN_ICON_SIZE);
         }
 
-        // 5. Строка 2: UUID
+        // 5. Строка 2: только UUID (без подписи)
         String shortUuid = (uuid != null && uuid.length() >= 8) ? uuid.substring(0, 8) : String.valueOf(uuid);
         g.setFont(getChaosFont(Font.BOLD, INFO_FONT_SIZE));
         FontMetrics fmUuid = g.getFontMetrics();
-        int uuidLabelW = fmUuid.stringWidth("UUID:");
-        int uuidValueW = fmUuid.stringWidth(shortUuid);
-        int uuidTotalW = uuidLabelW + LABEL_VALUE_GAP + uuidValueW;
-        int uuidStartX = TEXT_LEFT_X + (areaWidth - uuidTotalW) / 2;
+        int uuidWidth = fmUuid.stringWidth(shortUuid);
+        int uuidStartX = TEXT_LEFT_X + (areaWidth - uuidWidth) / 2;
 
-        g.drawString("UUID:", uuidStartX, LINE2_BASELINE_Y);
-        g.drawString(shortUuid, uuidStartX + uuidLabelW + LABEL_VALUE_GAP, LINE2_BASELINE_Y);
+        g.drawString(shortUuid, uuidStartX, LINE2_BASELINE_Y);
 
-        // 6. Строка 3: дата привязки
+        // 6. Строка 3: только дата (без подписи)
         String dateStr = formatDate(linkedAt);
         g.setFont(getChaosFont(Font.BOLD, INFO_FONT_SIZE));
         FontMetrics fmDate = g.getFontMetrics();
-        int dateLabelW = fmDate.stringWidth("С нами с:");
-        int dateValueW = fmDate.stringWidth(dateStr);
-        int dateTotalW = dateLabelW + LABEL_VALUE_GAP + dateValueW;
-        int dateStartX = TEXT_LEFT_X + (areaWidth - dateTotalW) / 2;
+        int dateWidth = fmDate.stringWidth(dateStr);
+        int dateStartX = TEXT_LEFT_X + (areaWidth - dateWidth) / 2;
 
-        g.drawString("С нами с:", dateStartX, LINE3_BASELINE_Y);
-        g.drawString(dateStr, dateStartX + dateLabelW + LABEL_VALUE_GAP, LINE3_BASELINE_Y);
+        g.drawString(dateStr, dateStartX, LINE3_BASELINE_Y);
 
         g.dispose();
 
