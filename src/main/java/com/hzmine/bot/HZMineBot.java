@@ -334,11 +334,11 @@ public class HZMineBot extends TelegramLongPollingBot {
                     boolean unlocked = pins != null && pins.unlocked != null && !pins.unlocked.isEmpty();
                     String unlockStatus = unlocked ? "✅ Разблокирован" : "❌ Не разблокирован";
 
-                    String caption = "🪪 <b>Паспорт HILLZ</b>\n\n"
-                            + "👤 Ник: <b>" + p.nick + "</b>\n"
-                            + "🆔 UUID: <code>" + p.uuid + "</code>\n"
-                            + "📅 С нами с: <b>" + formatDate(p.linkedAt) + "</b>\n"
-                            + "🔓 Анлок: " + unlockStatus;
+                    String caption = "<b>Паспорт HILLZ</b>\n\n"
+                            + "Ник: <b>" + p.nick + "</b>\n"
+                            + "UUID: <code>" + p.uuid + "</code>\n"
+                            + "С нами с: <b>" + formatDate(p.linkedAt) + "</b>\n"
+                            + "Анлок: " + unlockStatus;
 
                     SendPhoto photo = new SendPhoto();
                     photo.setChatId(String.valueOf(chatId));
