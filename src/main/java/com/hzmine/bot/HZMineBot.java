@@ -57,27 +57,6 @@ public class HZMineBot extends TelegramLongPollingBot {
     private static final String CHANNEL_TEXT =
             "Так же у нас есть [новостной канал](https://t.me/hillzhz), советую подписаться.";
 
-    private static final String RULES_TEXT = """
-            • <b>Как попасть на сервер?</b>
-
-            Первым делом стоит подать заявку на вступление. Сделать это можно прямо здесь, в этом же боте.
-            После отправки заявки дождитесь её рассмотрения. С вами свяжутся, либо сразу добавят в конфу сервера.
-            Как только вы окажетесь в беседе, обязательно ознакомьтесь с правилами. При желании можно установить моды. \
-            Всю необходимую информацию - версию и IP сервера - вы найдете в канале «Важная инфа».
-
-            • <b>Что делать дальше?</b>
-
-            Начинать на любом SMP-сервере стоит не с гонки за ресурсами, а с адаптации к сообществу. \
-            Мир уже обжит другими игроками, поэтому ваша главная задача в первые часы - не потеряться, \
-            не нарушить чужие границы и понять, как здесь всё устроено.
-            Чтобы освоиться, вы можете:
-            • Пообщаться с игроками в чате или войсчате;
-            • Прогуляться по спавну и осмотреться.
-
-            Механики на сервере в основном интуитивные. Но если возникнут вопросы - не стесняйтесь \
-            заглядывать в вики в этом же боте или просто обращаться за помощью к другим игрокам.
-            """.stripIndent().stripTrailing();
-
     private static final String APPLY_MENU_TEXT = """
             Выбери тип заявки, которую хочешь отправить:
 
@@ -283,11 +262,6 @@ public class HZMineBot extends TelegramLongPollingBot {
 
         if (data.equals("donate")) {
             sendPhoto(chatId, "donate.png", DONATE_TEXT, "HTML", backMarkup("back"));
-            safeDelete(chatId, callMessage.getMessageId());
-            answerCallback(call.getId(), null);
-
-        } else if (data.equals("start_guide")) {
-            sendPhoto(chatId, "rules.png", RULES_TEXT, "HTML", backMarkup("back"));
             safeDelete(chatId, callMessage.getMessageId());
             answerCallback(call.getId(), null);
 
@@ -639,7 +613,6 @@ public class HZMineBot extends TelegramLongPollingBot {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(Collections.singletonList(button("Профиль", "profile")));
         rows.add(Collections.singletonList(button("Создать обращение", "apply")));
-        rows.add(Collections.singletonList(button("С чего начать?", "start_guide")));
         rows.add(Collections.singletonList(button("Вики", "wiki")));
         rows.add(Collections.singletonList(button("Магазин", "donate")));
         markup.setKeyboard(rows);
