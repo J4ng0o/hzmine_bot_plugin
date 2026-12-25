@@ -74,7 +74,7 @@ public class HZMineBot extends TelegramLongPollingBot {
         Совершив любую покупку вы анлокните свой аккаунт
         Подробнее об анлоках в разделе "Вики" в этом же боте.
 
-        🔗 <a href="https://hillz.millida.trade">Перейти в магазин</a>
+        <a href="https://hillz.millida.trade">Перейти в магазин</a>
             """.stripIndent().stripTrailing();
 
     public HZMineBot(DefaultBotOptions options, String token, long adminId, File dataFolder,
@@ -306,13 +306,13 @@ public class HZMineBot extends TelegramLongPollingBot {
                     File img = passportGenerator.generate(p.nick, p.uuid, pins, p.linkedAt, tgAvatar);
 
                     boolean unlocked = pins != null && pins.unlocked != null && !pins.unlocked.isEmpty();
-                    String unlockStatus = unlocked ? "✅ Разблокирован" : "❌ Не разблокирован";
+                    String unlockStatus = unlocked ? "✅" : "❌";
 
                     String caption = "<b>Паспорт HILLZ</b>\n\n"
-                            + "Ник: <b>" + p.nick + "</b>\n"
-                            + "UUID: <code>" + p.uuid + "</code>\n"
-                            + "С нами с: <b>" + formatDate(p.linkedAt) + "</b>\n"
-                            + "Анлок: " + unlockStatus;
+                            + "•Ник: <b>" + p.nick + "</b>\n"
+                            + "•UUID: <code>" + p.uuid + "</code>\n"
+                            + "•С нами с: <b>" + formatDate(p.linkedAt) + "</b>\n"
+                            + "•Анлок: " + unlockStatus;
 
                     SendPhoto photo = new SendPhoto();
                     photo.setChatId(String.valueOf(chatId));
