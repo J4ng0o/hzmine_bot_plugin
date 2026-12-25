@@ -30,6 +30,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -330,10 +331,20 @@ public class HZMineBot extends TelegramLongPollingBot {
                     BufferedImage tgAvatar = fetchTelegramAvatar(chatId);
                     File img = passportGenerator.generate(p.nick, p.uuid, pins, p.linkedAt, tgAvatar);
 
+                    boolean unlocked = pins != null && pins.unlocked != null && !pins.unlocked.isEmpty();
+                    String unlockStatus = unlocked ? "✅ Разблокирован" : "❌ Не разблокирован";
+
+                    String caption = "🪪 <b>Паспорт HILLZ</b>\n\n"
+                            + "👤 Ник: <b>" + p.nick + "</b>\n"
+                            + "🆔 UUID: <code>" + p.uuid + "</code>\n"
+                            + "📅 С нами с: <b>" + formatDate(p.linkedAt) + "</b>\n"
+                            + "🔓 Анлок: " + unlockStatus;
+
                     SendPhoto photo = new SendPhoto();
                     photo.setChatId(String.valueOf(chatId));
                     photo.setPhoto(new InputFile(img));
-                    photo.setCaption("🪪 Паспорт HILLZ\n\nНик: " + p.nick);
+                    photo.setCaption(caption);
+                    photo.setParseMode("HTML");
                     photo.setReplyMarkup(backMarkup("back"));
 
                     execute(photo);
@@ -700,6 +711,13 @@ public class HZMineBot extends TelegramLongPollingBot {
         } catch (TelegramApiException e) {
             // ignore
         }
+    }
+
+    private String formatDate(long millis) {
+        if (millis <= 0) return "—";
+        SimpleDateFormat sdf = new SimpleDateFormat("dd.MM.yyyy");
+        sdf.setTimeZone(TimeZone.getTimeZone("Europe/Moscow"));
+        return sdf.format(new Date(millis));
     }
 
     private static class ApplicationType {
