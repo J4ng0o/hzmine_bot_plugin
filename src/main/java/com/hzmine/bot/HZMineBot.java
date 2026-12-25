@@ -50,8 +50,8 @@ public class HZMineBot extends TelegramLongPollingBot {
     private final Map<String, ApplicationType> applicationTypes = new LinkedHashMap<>();
 
     private static final String WELCOME_TEXT =
-            "Привет! Я, бот сервера HILLZ. Здесь ты можешь посетить наш магазин," +
-            "ознакомиться с самой важной информацией для игры на сервере в нашей вики," +
+            "Привет! Я, бот сервера HILLZ. Здесь ты можешь посетить наш магазин, " +
+            "ознакомиться с самой важной информацией для игры на сервере в нашей вики, " +
             "Создать обращение, а так же открыть собственное удостоверение личности.";
 
     private static final String CHANNEL_TEXT =
